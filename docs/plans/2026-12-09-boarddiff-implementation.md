@@ -533,7 +533,8 @@ def test_modified_fields():
 
 - [ ] **Step 3: 实现**：`diff_components` 调用 `match_components`；`Pair.old is None` → added，`Pair.new is None` → removed；配对项比较字段 `lcsc`、`device_name`、`footprint`、`attrs`，有差异生成 `modified`，`fields` 仅记录差异键。
 
-- [ ] **Step 4: 验证通过** → **Step 5: 提交** `git add -A && git commit -m "feat: 元件级 diff（增删改 + 字段级差异）"`
+- [ ] **Step 4: 验证通过**
+- [ ] **Step 5: 提交** `git add -A && git commit -m "feat: 元件级 diff（增删改 + 字段级差异）"`
 
 ---
 
@@ -577,9 +578,11 @@ def test_pin_changes():
     assert d.modified[0]["pins_removed"] == [("R1", "1")]
 ```
 
-- [ ] **Step 2: 确认失败** → **Step 3: 实现**：按 `name` 建立集合；同名网络比较 `pins` 集合差。
+- [ ] **Step 2: 确认失败**
+- [ ] **Step 3: 实现**：按 `name` 建立集合；同名网络比较 `pins` 集合差。
 
-- [ ] **Step 4: 验证通过** → **Step 5: 提交** `git add -A && git commit -m "feat: 网络级 diff（增删网、引脚变化）"`
+- [ ] **Step 4: 验证通过**
+- [ ] **Step 5: 提交** `git add -A && git commit -m "feat: 网络级 diff（增删网、引脚变化）"`
 
 ---
 
@@ -623,9 +626,11 @@ def test_none_pcb():
     assert d.tracks_added == 0
 ```
 
-- [ ] **Step 2: 确认失败** → **Step 3: 实现**：走线几何键 `(net, layer, round(x1,2), round(y1,2), round(x2,2), round(y2,2), round(width_mm,3))`，过孔键 `(net, round(x,2), round(y,2), round(dia_mm,3))`，集合差统计；`net_stats` 按网络汇总增删条数。
+- [ ] **Step 2: 确认失败**
+- [ ] **Step 3: 实现**：走线几何键 `(net, layer, round(x1,2), round(y1,2), round(x2,2), round(y2,2), round(width_mm,3))`，过孔键 `(net, round(x,2), round(y,2), round(dia_mm,3))`，集合差统计；`net_stats` 按网络汇总增删条数。
 
-- [ ] **Step 4: 验证通过** → **Step 5: 提交** `git add -A && git commit -m "feat: PCB 级 diff（走线/过孔几何比对与网络统计）"`
+- [ ] **Step 4: 验证通过**
+- [ ] **Step 5: 提交** `git add -A && git commit -m "feat: PCB 级 diff（走线/过孔几何比对与网络统计）"`
 ---
 
 ### Task 8: 汇总 Diff 与三格式报告、diff 命令
@@ -686,7 +691,8 @@ def test_render_terminal_contains_mm():
     assert "走线" in text
 ```
 
-- [ ] **Step 2: 确认失败** → **Step 3: 实现** `diff_projects`：`files_added/removed` 为两工程 `sch`/`pcb` 文件名集合差；分别调用 `diff_components`/`diff_nets`（跨图页汇总，同名元件跨页时加页前缀 `PAGE:designator` 保证唯一）/`diff_pcb`；`parse_warnings` 合并两工程。`report.py` 用 `rich.console.Console` 渲染 terminal 版（变更分组 + 风险区占位）；markdown 固定小节顺序：`# 工程变更报告` → `## 文件变更` → `## 元件变更`（增/删/改三表，字段值展示统一 mm）→ `## 网络变更` → `## PCB 变更` → `## 解析警告`；`render_json` 返回 `json.dumps(asdict-ish, ensure_ascii=False, indent=2)` 的 dict 序列化结果。
+- [ ] **Step 2: 确认失败**
+- [ ] **Step 3: 实现** `diff_projects`：`files_added/removed` 为两工程 `sch`/`pcb` 文件名集合差；分别调用 `diff_components`/`diff_nets`（跨图页汇总，同名元件跨页时加页前缀 `PAGE:designator` 保证唯一）/`diff_pcb`；`parse_warnings` 合并两工程。`report.py` 用 `rich.console.Console` 渲染 terminal 版（变更分组 + 风险区占位）；markdown 固定小节顺序：`# 工程变更报告` → `## 文件变更` → `## 元件变更`（增/删/改三表，字段值展示统一 mm）→ `## 网络变更` → `## PCB 变更` → `## 解析警告`；`render_json` 返回 `json.dumps(asdict-ish, ensure_ascii=False, indent=2)` 的 dict 序列化结果。
 
 - [ ] **Step 4: CLI 端到端测试** `tests/test_cli_diff.py`
 
@@ -758,7 +764,8 @@ def test_resolve_git_commit(tmp_path, monkeypatch):
 
 `tests/test_validate.py`：`validate_project` 对不存在的 `lceda-pro` 路径抛 `BoarddiffError`；对 fixture 工程调用真实 `lceda-pro`（若无编辑器运行则以 `skip` 标记，见 Step 4 真机验证）。
 
-- [ ] **Step 2: 确认失败** → **Step 3: 实现** `gitref.py`：`git rev-parse --verify <ref>` 判断是否提交引用；是则 `git archive <ref> | tar -x -C tmpdir`（Windows 用 `git -C <repo> archive <ref> -o <tmp>/snap.tar` 后解压，`tar` 用 Python `tarfile` 模块）；`validate.py` 用 `subprocess.run([lceda_pro, "format.validate", str(path)], capture_output=True, text=True)`，解析 JSON 信封 `ok` 与问题列表，返回中文问题描述。
+- [ ] **Step 2: 确认失败**
+- [ ] **Step 3: 实现** `gitref.py`：`git rev-parse --verify <ref>` 判断是否提交引用；是则 `git archive <ref> | tar -x -C tmpdir`（Windows 用 `git -C <repo> archive <ref> -o <tmp>/snap.tar` 后解压，`tar` 用 Python `tarfile` 模块）；`validate.py` 用 `subprocess.run([lceda_pro, "format.validate", str(path)], capture_output=True, text=True)`，解析 JSON 信封 `ok` 与问题列表，返回中文问题描述。
 
 - [ ] **Step 4: 真机验证 fixture** 运行：
 
@@ -768,7 +775,8 @@ lceda-pro format.validate tests/fixtures/basic/Basic.eprj3
 
 预期 `ok: true`；若报告字段问题，按提示逐条修正 fixture 后重新验证（记录修正结果到 commit message）。
 
-- [ ] **Step 5: 验证通过** → **Step 6: 提交** `git add -A && git commit -m "feat: git 引用解析与 lceda-pro format.validate 门禁"`
+- [ ] **Step 5: 验证通过**
+- [ ] **Step 6: 提交** `git add -A && git commit -m "feat: git 引用解析与 lceda-pro format.validate 门禁"`
 
 ---
 
@@ -817,14 +825,16 @@ def test_no_findings_when_nothing_changed():
     assert analyze(result, Project("P"), Project("P")) == []
 ```
 
-- [ ] **Step 2: 确认失败** → **Step 3: 实现** 规则定义：
+- [ ] **Step 2: 确认失败**
+- [ ] **Step 3: 实现** 规则定义：
   - R1：`removed` 中 `device_name` 或 `attrs` 命中 `{"cap","capacitor","电容","µF","uF","nF","pF","TVS","fuse","保险"}` 且与电源网络（网络名 ∈ `{"VCC","VDD","VBAT","5V","3V3","3.3V","12V","GND","POWER"}`，或 `lcsc` 空）关联——文件级判定：删除的电容类器件一律 high 提示"电源去耦可能受影响，请人工确认"。
   - R2：`modified` 中 `fields` 含 `footprint` → medium "封装变化"。
   - R3：`nets.removed` 或 `nets.modified` 中 `pins_removed` 非空 → high "网络断开/引脚失连"。
   - R4：新工程组件位号重复（`designator` 计数 >1）→ high。
   - R5：`modified` 中 `fields` 含 `lcsc` 或 `device_name` → medium "器件参数被替换"。
 - [ ] **Step 4: 报告集成测试** `render_terminal`/`render_markdown` 输出含“风险提示”区（空发现时输出“无”）。
-- [ ] **Step 5: 验证通过** → **Step 6: 提交** `git add -A && git commit -m "feat: 风险规则引擎 R1-R5 与报告集成"`
+- [ ] **Step 5: 验证通过**
+- [ ] **Step 6: 提交** `git add -A && git commit -m "feat: 风险规则引擎 R1-R5 与报告集成"`
 
 ---
 
@@ -870,8 +880,10 @@ def test_c2_duplicate_designator():
     assert any(f.code == "C2" for f in findings)
 ```
 
-- [ ] **Step 2: 确认失败** → **Step 3: 实现** 规则定义（文件级）：C1 网络 `pins` 长度 ==1 且其位号 ∈ `changed`；C2 位号为空或重复；C3 网络名为空串或含非法字符（`[ ,]`）；C4 元件 `lcsc==""`；C5 `--with-editor` 时经 `lceda-pro invoke` 调用 `sch_Drc.check`，返回 boolean 翻译为"通过/未通过"提示（无法连接编辑器时报 `BoarddiffError` 并建议去掉 `--with-editor`）。
-- [ ] **Step 4: 验证通过** → **Step 5: 提交** `git add -A && git commit -m "feat: 变更回归检查 check（C1-C5）"`
+- [ ] **Step 2: 确认失败**
+- [ ] **Step 3: 实现** 规则定义（文件级）：C1 网络 `pins` 长度 ==1 且其位号 ∈ `changed`；C2 位号为空或重复；C3 网络名为空串或含非法字符（`[ ,]`）；C4 元件 `lcsc==""`；C5 `--with-editor` 时经 `lceda-pro invoke` 调用 `sch_Drc.check`，返回 boolean 翻译为"通过/未通过"提示（无法连接编辑器时报 `BoarddiffError` 并建议去掉 `--with-editor`）。
+- [ ] **Step 4: 验证通过**
+- [ ] **Step 5: 提交** `git add -A && git commit -m "feat: 变更回归检查 check（C1-C5）"`
 
 ---
 
@@ -904,7 +916,7 @@ class PartInfo:
 def fetch_part(lcsc: str, cache_dir: Path) -> PartInfo | None
 ```
 
-CLI 契约：`boarddiff diff ... --bom` 追加 BOM 对比表；`--lcsc` 追加器件商城信息（需 `pip install -e ".[lcsc]"`，未装依赖时报 `BoarddiffError` 提示安装；网络失败/无库存时输出“离线降级，无法获取商城信息”）。
+CLI 契约：boarddiff diff ... --bom 追加 BOM 对比表；--lcsc 追加器件商城信息（需 `pip install -e ".[lcsc]"`，未装依赖时报 `BoarddiffError` 提示安装；网络失败/无库存时输出“离线降级，无法获取商城信息”）。
 
 - [ ] **Step 1: 写失败测试** `tests/test_bom.py`
 
@@ -932,8 +944,10 @@ def test_fetch_offline_returns_none(tmp_path):
         assert fetch_part("C25804", tmp_path) is None
 ```
 
-- [ ] **Step 2: 确认失败** → **Step 3: 实现** `bom.py` 直接遍历 `project.schematics[].components`；`lcsc.py` 使用 `requests.get(f"https://wmsc.lcsc.com/wmsc/product/detail?product_code={lcsc}", timeout=10)`，成功时解析 JSON 中 `data.productName/productModel/brandName/stockNumber` 与价格字段（无价格字段时 `price=None`），写入缓存 `cache_dir/<lcsc>.json`（含 `fetched_at`，24 小时内命中缓存不重复请求）；任何异常/超时返回 `None`。
-- [ ] **Step 4: 验证通过** → **Step 5: 提交** `git add -A && git commit -m "feat: BOM 对比视图与 LCSC 器件信息（缓存+离线降级）"`
+- [ ] **Step 2: 确认失败**
+- [ ] **Step 3: 实现** `bom.py` 直接遍历 `project.schematics[].components`；`lcsc.py` 使用 `requests.get(f"https://wmsc.lcsc.com/wmsc/product/detail?product_code={lcsc}", timeout=10)`，成功时解析 JSON 中 `data.productName/productModel/brandName/stockNumber` 与价格字段（无价格字段时 `price=None`），写入缓存 `cache_dir/<lcsc>.json`（含 `fetched_at`，24 小时内命中缓存不重复请求）；任何异常/超时返回 `None`。
+- [ ] **Step 4: 验证通过**
+- [ ] **Step 5: 提交** `git add -A && git commit -m "feat: BOM 对比视图与 LCSC 器件信息（缓存+离线降级）"`
 
 ---
 
@@ -1016,9 +1030,9 @@ boarddiff diff tests/fixtures/basic tests/fixtures/basic_v2/case3 --format markd
 cd examples/case4-git-mode && boarddiff diff HEAD~1 HEAD --format markdown > expected.md
 ```
 
-- [ ] **Step 3: 写 `README.md`**：项目简介与盲区叙事、安装（`pip install -e .` 与可选 `[lcsc]`）、四个案例的安装步骤/运行命令/预期结果、CLI 全参数表、限制作说明、参赛话题 `#嘉立创EDA AI生态热身赛`、LICENSE 指向。
-- [ ] **Step 4: 写 `docs/acceptance.md`**：逐项对照 spec §1.1 交付要求的自查表（公开仓库/README/验收表/连续记录/≥3 案例/演示视频/参赛话题），每项标记状态与证据链接。
-- [ ] **Step 5: 写 `docs/demo-script.md`**：演示视频分镜（0:00 目标用户与盲区说明 → 案例1-3 实机操作与输出讲解 → 异常演示：坏行文件与离线 LCSC 降级 → 对照立项目标说明完成情况），并附录制建议（OBS、分辨率、时长 ≤10 分钟）。
+- [ ] **Step 3: 写 README.md**：项目简介与盲区叙事、安装（`pip install -e .` 与可选 `[lcsc]`）、四个案例的安装步骤/运行命令/预期结果、CLI 全参数表、限制作说明、参赛话题 `#嘉立创EDA AI生态热身赛`、LICENSE 指向。
+- [ ] **Step 4: 写 docs/acceptance.md**：逐项对照 spec §1.1 交付要求的自查表（公开仓库/README/验收表/连续记录/≥3 案例/演示视频/参赛话题），每项标记状态与证据链接。
+- [ ] **Step 5: 写 docs/demo-script.md**：演示视频分镜（0:00 目标用户与盲区说明 → 案例1-3 实机操作与输出讲解 → 异常演示：坏行文件与离线 LCSC 降级 → 对照立项目标说明完成情况），并附录制建议（OBS、分辨率、时长 ≤10 分钟）。
 - [ ] **Step 6: 全量验证**：`pytest tests -q` 全绿；重跑 Step 2 四条命令并 diff 与 `expected.md` 一致。
 - [ ] **Step 7: 提交** `git add -A && git commit -m "docs: README、验收表、案例与演示脚本"`
 
