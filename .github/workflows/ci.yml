@@ -13,3 +13,50 @@ jobs:
           python-version: "3.11"
       - run: pip install -e .
       - run: pytest tests -q
+  cases:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e .
+      - name: 案例 1 回归
+        run: |
+          boarddiff diff tests/fixtures/basic tests/fixtures/basic_v2/case1 --format markdown --skip-validate > /tmp/case1.md
+          python scripts/compare_markdown.py /tmp/case1.md examples/case1-change-part/expected.md
+      - name: 案例 2 回归
+        run: |
+          boarddiff diff tests/fixtures/basic tests/fixtures/basic_v2/case2 --format markdown --bom --skip-validate > /tmp/case2.md
+          python scripts/compare_markdown.py /tmp/case2.md examples/case2-remove-cap/expected.md
+      - name: 案例 3 回归
+        run: |
+          boarddiff diff tests/fixtures/basic tests/fixtures/basic_v2/case3 --format markdown --skip-validate > /tmp/case3.md
+          python scripts/compare_markdown.py /tmp/case3.md examples/case3-pcb-routing/expected.md
+      - name: 案例 4 git 模式回归
+        run: |
+          cd examples/case4-git-mode
+          git init -b master
+          git config user.name boarddiff-ci
+          git config user.email boarddiff-ci@example.com
+          cp ../../tests/fixtures/basic/Basic.eprj3 .
+          cp -r ../../tests/fixtures/basic/sch .
+          cp -r ../../tests/fixtures/basic/pcb .
+          git add -A
+          git commit -m "baseline"
+          rm -rf sch pcb Basic.eprj3
+          cp ../../tests/fixtures/basic_v2/case1/Basic.eprj3 .
+          cp -r ../../tests/fixtures/basic_v2/case1/sch .
+          cp -r ../../tests/fixtures/basic_v2/case1/pcb .
+          git add -A
+          git commit -m "variant"
+          boarddiff diff HEAD~1 HEAD --format markdown --skip-validate > /tmp/case4.md
+          python ../../scripts/compare_markdown.py /tmp/case4.md expected.md
+      - name: validate 真机门禁（可选）
+        run: |
+          if command -v lceda-pro >/dev/null 2>&1; then
+            python -m pytest tests/test_validate.py -q
+          else
+            echo "未安装 lceda-pro，跳过 validate_project fixtures 真机门禁"
+          fi

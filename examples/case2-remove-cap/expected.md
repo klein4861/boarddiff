@@ -45,10 +45,7 @@
 
 ## 解析警告
 
-- line 1: 未知行类型 DOCHEAD，透传保留
-- line 1: 未知行类型 DOCHEAD，透传保留
-- line 1: 未知行类型 DOCHEAD，透传保留
-- line 1: 未知行类型 DOCHEAD，透传保留
+- 无
 
 ## 风险提示
 

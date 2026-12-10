@@ -15,5 +15,25 @@
 运行命令与预期结果说明见仓库根目录 `README.md`。
 
 > 说明：`case4-git-mode` 是一个独立的 git 演示仓库（两个 commit：
-> 基线 `basic` 与变体 `case1`）。如需重建该仓库，可执行：
-> `git init` 后依次提交 `tests/fixtures/basic` 与 `tests/fixtures/basic_v2/case1`。
+> 基线 `basic` 与变体 `case1`）。其 `.git` 未随主仓库提交，clone 后需按以下
+> 命令重建内部仓库的两个 commit：
+
+```bash
+cd examples/case4-git-mode
+git init -b master
+git config user.name boarddiff
+git config user.email boarddiff@example.com
+
+cp ../../tests/fixtures/basic/Basic.eprj3 .
+cp -r ../../tests/fixtures/basic/sch .
+cp -r ../../tests/fixtures/basic/pcb .
+git add -A
+git commit -m "baseline"
+
+rm -rf sch pcb Basic.eprj3
+cp ../../tests/fixtures/basic_v2/case1/Basic.eprj3 .
+cp -r ../../tests/fixtures/basic_v2/case1/sch .
+cp -r ../../tests/fixtures/basic_v2/case1/pcb .
+git add -A
+git commit -m "variant"
+```

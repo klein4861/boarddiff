@@ -104,8 +104,10 @@ boarddiff diff tests/fixtures/basic tests/fixtures/basic_v2/case3 --format markd
 
 ### 案例四：git 双 commit 模式（加分项）
 
-`examples/case4-git-mode` 内含基线 `basic` 与变体 `case1` 两个 commit，
-直接用 git 引用作为输入：
+`examples/case4-git-mode` 内含基线 `basic` 与变体 `case1` 两个 commit。
+该目录的 `.git` 未随主仓库提交，clone 后需先按
+[`examples/README.md`](examples/README.md) 重建内部仓库的两个 commit，
+再直接用 git 引用作为输入：
 
 ```bash
 cd examples/case4-git-mode

@@ -7,7 +7,7 @@
 | 1 | GitHub 公开仓库 | ✅ 已具备 | 远程仓库 `https://github.com/klein4861/boarddiff.git`（本地已配置 `origin`）；需在 GitHub 上将仓库设为 Public |
 | 2 | 中文 README | ✅ 已交付 | [`README.md`](../README.md) |
 | 3 | 目标验收表 | ✅ 已交付 | 本文档 `docs/acceptance.md` |
-| 4 | 项目启动起的真实、连续 Commit/PR 记录 | ✅ 已具备 | `git log --oneline` 累计 27 个 commit，提交信息符合 `feat:/fix:/test:/docs:` + 中文简述约定 |
+| 4 | 项目启动起的真实、连续 Commit/PR 记录 | ✅ 已具备 | `git log --oneline` 累计 30+ 个 commit（修复后重核），提交信息符合 `feat:/fix:/test:/docs:` + 中文简述约定 |
 | 5 | 至少 3 个可运行测试案例 | ✅ 已交付（4 个） | [`examples/README.md`](../examples/README.md)、`tests/fixtures/basic_v2/`、[`examples/case4-git-mode/`](../examples/case4-git-mode/) |
 | 6 | README 写明安装步骤、运行命令、预期结果 | ✅ 已交付 | [`README.md`](../README.md) 的“安装”“验收案例”两节 |
 | 7 | 演示视频（目标用户、场景、真实输入输出、异常处理、完成情况） | 🔶 脚本已就绪，视频待录制 | [`docs/demo-script.md`](demo-script.md) |
@@ -38,7 +38,7 @@
 ### 4. 连续 Commit / PR 记录
 
 - 状态：✅ 已具备
-- 说明：从项目启动至今按任务拆分提交，共 27 个 commit，覆盖解析层、diff 引擎、
+- 说明：从项目启动至今按任务拆分提交，共 30+ 个 commit（修复后重核），覆盖解析层、diff 引擎、
   报告与 CLI、风险规则、回归检查、LCSC、CI/PR 集成与收官文档。
 - 证据：`git log --oneline`
 
