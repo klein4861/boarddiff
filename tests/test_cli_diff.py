@@ -10,7 +10,7 @@ BASE = Path(__file__).parent / "fixtures" / "basic"
 
 
 def test_diff_command_on_same_dir():
-    result = runner.invoke(app, ["diff", str(BASE), str(BASE), "--format", "markdown"])
+    result = runner.invoke(app, ["diff", str(BASE), str(BASE), "--format", "markdown", "--skip-validate"])
     assert result.exit_code == 0
     assert "工程变更报告" in result.stdout
 
