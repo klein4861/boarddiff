@@ -1,0 +1,20 @@
+name: PR 变更报告
+on:
+  pull_request:
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e .
+      - name: 生成变更报告并评论
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git checkout "$GITHUB_HEAD_REF" --quiet || git checkout "$GITHUB_HEAD_REF" --quiet 2>/dev/null || true
+          python scripts/pr_report.py
