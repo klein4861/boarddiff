@@ -182,4 +182,4 @@ python -m pytest tests -q
 
 ## 许可证
 
-本项目采用 [MIT License](./LICENSE)。
+本项目采用 [MIT License](./LICENSE)。版权归作者所有，转载请注明出处。
