@@ -1,0 +1,10 @@
+{"type":"COMPONENT","ticket":1,"id":"c001"}||{"attrs":{"DeviceName":"{\"uuid\":\"d001\"}","FootprintName":"{\"uuid\":\"f001\"}"},"x":100,"y":100,"rotation":0}|
+{"type":"ATTR","ticket":2,"id":"c001a1"}||{"key":"Designator","value":"R1","parentId":"c001"}|
+{"type":"ATTR","ticket":3,"id":"c001a2"}||{"key":"LCSC","value":"C25804","parentId":"c001"}|
+{"type":"COMPONENT","ticket":4,"id":"c002"}||{"attrs":{"DeviceName":"{\"uuid\":\"d002\"}","FootprintName":"{\"uuid\":\"f002\"}"},"x":300,"y":100,"rotation":0}|
+{"type":"ATTR","ticket":5,"id":"c002a1"}||{"key":"Designator","value":"C1","parentId":"c002"}|
+{"type":"ATTR","ticket":6,"id":"c002a2"}||{"key":"LCSC","value":"C14663","parentId":"c002"}|
+{"type":"WIRE","ticket":7,"id":"w001"}||{"name":"VCC"}|
+{"type":"LINE","ticket":8,"id":"l001"}||{"startX":120,"startY":100,"endX":280,"endY":100,"lineGroup":"w001"}|
+{"type":"ATTR","ticket":9,"id":"w001a1"}||{"key":"NET","value":"VCC","parentId":"w001"}|
+{"type":"NET","ticket":10,"id":"[\"NET\",\"VCC\"]"}||{"name":"VCC"}|
