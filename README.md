@@ -1,0 +1,167 @@
+# boarddiff
+
+嘉立创EDA `.eprj3` 工程语义 Diff 与变更审查工具。
+
+把软件工程的 code review 范式带入硬件设计：对嘉立创 EDA 专业版的文件夹化工程
+格式（`.eprj3` 目录内的 `.esch2` / `.epcb2` 行式 JSON）做语义级 Diff，输出人可读的
+变更报告、风险提示与变更回归检查。
+
+> 参赛话题：`#嘉立创EDA AI生态热身赛`
+
+## 解决的盲区
+
+`.eprj3` 工程对 Git 友好（文本行式 JSON），但对人不友好：直接 `git diff` 得到的
+原始 JSON 几乎不可读。由此产生三个真实盲区：
+
+- 硬件工程师无法像 code review 一样审查每一次设计变更；
+- AI Agent 增量改板后，缺乏“到底改了什么、改得对不对”的闭环复验工具；
+- CI / PR 场景没有硬件设计变更门禁。
+
+`boarddiff` 将变更解析为“文件 / 元件 / 网络 / PCB”四个域，并叠加风险规则、
+BOM 对比、LCSC 商城信息与变更回归检查，让改板“看得见、审得了、可门禁”。
+
+## 特性
+
+- 语义级四域 Diff：文件、元件、网络、PCB（走线 / 过孔）。
+- 三种报告格式：`terminal` / `markdown` / `json`。
+- git 双 commit 模式：直接对比 `HEAD~1 HEAD` 或任意两个 git 引用。
+- 官方合法性门禁：默认经 `lceda-pro format validate` 校验，可 `--skip-validate`。
+- 风险规则 R1–R5：去耦器件删除、封装变化、网络断开、位号重复、参数替换。
+- 变更回归检查 C1–C5：单引脚网络、位号缺失/重复、网络名非法、缺 LCSC、编辑器 DRC。
+- LCSC 器件信息（可选，离线自动降级）与 BOM 对比。
+- 只读源工程；解析容错，坏行跳过并计入“解析警告”，绝不整盘失败。
+
+## 安装
+
+要求 Python 3.10+。核心运行时依赖仅 `typer` 与 `rich`。
+
+```bash
+git clone https://github.com/klein4861/boarddiff.git
+cd boarddiff
+pip install -e .
+```
+
+如需 LCSC 商城信息查询，安装可选依赖：
+
+```bash
+pip install -e ".[lcsc]"
+```
+
+`boarddiff diff` 默认调用本机 `lceda-pro`（嘉立创 EDA 专业版 CLI）做合法性校验；
+未安装 `lceda-pro` 时可加 `--skip-validate` 跳过。
+
+## 快速上手
+
+```bash
+# 对比两个工程目录
+boarddiff diff tests/fixtures/basic tests/fixtures/basic_v2/case1
+
+# 输出 Markdown 报告并追加 BOM 对比
+boarddiff diff tests/fixtures/basic tests/fixtures/basic_v2/case2 --format markdown --bom
+
+# 对变更范围执行 C1–C4 回归检查
+boarddiff check tests/fixtures/basic tests/fixtures/basic_v2/case2
+```
+
+## 验收案例
+
+四个案例的基线均为 `tests/fixtures/basic`，变体在 `tests/fixtures/basic_v2`；
+案例四在 `examples/case4-git-mode`（独立 git 仓库，含两个 commit）。
+每个案例的固化预期输出位于 `examples/<case>/expected.md`。
+
+### 案例一：换器件（改值 + 换封装）
+
+变更内容：`R1` 补充 `Value=1k`，并将封装由 `f001` 改为 `f003`。
+
+```bash
+boarddiff diff tests/fixtures/basic tests/fixtures/basic_v2/case1 --format markdown > examples/case1-change-part/expected.md
+```
+
+预期结果：修改元件表出现 `R1` 两行（`footprint: f001 → f003`、
+`attrs.Value: （空） → 1k`），风险提示出现 `[R2] medium 封装变化（R1）`。
+
+### 案例二：删器件断网（删去耦电容）
+
+变更内容：删除去耦电容 `C1` 并断开其 VCC 网络。
+
+```bash
+boarddiff diff tests/fixtures/basic tests/fixtures/basic_v2/case2 --format markdown --bom > examples/case2-remove-cap/expected.md
+```
+
+预期结果：删除元件表出现 `C1`，删除网络出现 `VCC`，风险提示出现
+`[R3] high 网络断开/引脚失连（VCC）`，BOM 对比出现 `C1 | 删除`。
+
+### 案例三：PCB 改版（走线与过孔）
+
+变更内容：VCC 走线缩短并加宽，新增一条 GND 走线，VCC 过孔移位并放大。
+
+```bash
+boarddiff diff tests/fixtures/basic tests/fixtures/basic_v2/case3 --format markdown > examples/case3-pcb-routing/expected.md
+```
+
+预期结果：PCB 变更区显示“新增走线: 2、删除走线: 1、新增过孔: 1、删除过孔: 1”，
+并按网络给出 VCC / GND 的增删统计。
+
+### 案例四：git 双 commit 模式（加分项）
+
+`examples/case4-git-mode` 内含基线 `basic` 与变体 `case1` 两个 commit，
+直接用 git 引用作为输入：
+
+```bash
+cd examples/case4-git-mode
+boarddiff diff HEAD~1 HEAD --format markdown > expected.md
+```
+
+预期结果：与案例一一致（`R1` 封装变化 + 新增 `Value=1k`），证明工具可
+自动解析 git 引用并定位基线 / 目标工程。
+
+## CLI 参数
+
+### `boarddiff diff OLD NEW`
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `OLD` / `NEW` | 位置参数 | 必填 | 工程目录或 git 引用（如 `HEAD~1`、`HEAD`） |
+| `--format` | 文本 | `terminal` | 输出格式：`terminal` / `markdown` / `json` |
+| `--output` | 路径 | 无（stdout） | 报告输出文件路径（UTF-8） |
+| `--skip-validate` | 开关 | 关闭 | 跳过 `lceda-pro format validate` 合法性门禁 |
+| `--bom` | 开关 | 关闭 | 追加 BOM 对比表 |
+| `--lcsc` | 开关 | 关闭 | 追加 LCSC 商城信息（需安装 `[lcsc]` 依赖） |
+| `--help` | 开关 | — | 显示帮助 |
+
+### `boarddiff check OLD NEW`
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `OLD` / `NEW` | 位置参数 | 必填 | 工程目录或 git 引用 |
+| `--with-editor` | 开关 | 关闭 | 追加 C5：经 `lceda-pro invoke` 调用 `sch_Drc.check` |
+| `--help` | 开关 | — | 显示帮助 |
+
+### 全局参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `--version` | 打印版本号 |
+| `--help` | 显示帮助 |
+
+## 已知限制
+
+- 仅解析 `.esch2` / `.epcb2` 中已建模的行类型；未知行类型透传保留并在
+  “解析警告”区列出，不会导致解析失败。
+- 坐标统一换算为 mm 展示：原理图坐标按 0.01 inch、PCB 坐标按 mil 换算。
+- `diff` 默认校验要求本机已安装 `lceda-pro`；环境缺失时请使用 `--skip-validate`。
+- `--lcsc` 需要网络与本机安装 `requests`（`pip install -e ".[lcsc]"`），
+  离线或请求失败时自动降级为本地报告并标注“离线降级”。
+- 元件身份匹配按“位号 → LCSC/uuid → 位置近似”降级链执行；无法确认对应关系时
+  需结合报告人工复核。
+
+## 开发与测试
+
+```bash
+pip install -e .
+python -m pytest tests -q
+```
+
+## 许可证
+
+本项目采用 [MIT License](./LICENSE)。

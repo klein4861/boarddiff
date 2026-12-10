@@ -1,0 +1,5 @@
+{"type":"DOCHEAD","ticket":1}||{"docType":"SCH_PAGE","uuid":"aaaaaaaaaaaaaaaa","client":"aaaaaaaaaaaaaaaa"}|
+{"type":"META","ticket":2,"id":"META"}||{"schematic":"","title":"SCH_1","source":"","zIndex":null}|
+{"type":"COMPONENT","ticket":3,"id":"c001"}||{"attrs":{"DeviceName":"{\"uuid\": \"d001\"}","Devices":"{}","FootprintName":"{\"uuid\": \"f001\"}","Footprints":"{}","SymbolName":"{}","Symbols":"{}"},"x":100,"y":100,"rotation":0,"isMirror":false,"partId":"-1","zIndex":0}|
+{"type":"ATTR","ticket":4,"id":"c001a1"}||{"parentId":"c001","key":"Designator","value":"R1","keyVisible":false,"valueVisible":true,"x":null,"y":null,"rotation":0,"color":null,"fillColor":null,"fontFamily":null,"fontSize":null,"underline":false,"italic":false,"fontWeight":false,"align":"LEFT_BOTTOM","zIndex":0}|
+{"type":"ATTR","ticket":5,"id":"c001a2"}||{"parentId":"c001","key":"LCSC","value":"C25804","keyVisible":false,"valueVisible":true,"x":null,"y":null,"rotation":0,"color":null,"fillColor":null,"fontFamily":null,"fontSize":null,"underline":false,"italic":false,"fontWeight":false,"align":"LEFT_BOTTOM","zIndex":0}|

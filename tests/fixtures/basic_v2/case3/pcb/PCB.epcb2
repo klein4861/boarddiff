@@ -1,0 +1,5 @@
+{"type":"DOCHEAD","ticket":1}||{"docType":"PCB","uuid":"bbbbbbbbbbbbbbbb","client":"aaaaaaaaaaaaaaaa"}|
+{"type":"META","ticket":2,"id":"META"}||{"board":"","parent":"","title":"PCB","source":"","zIndex":null}|
+{"type":"LINE","ticket":3,"id":"t001"}||{"netName":"VCC","layerId":1,"width":12,"startX":0,"startY":0,"endX":800,"endY":0,"groupId":0,"locked":false,"zIndex":-1}|
+{"type":"VIA","ticket":4,"id":"v002"}||{"netName":"VCC","x":800,"y":0,"holeDiameter":15,"diameter":30,"groupId":0,"locked":false,"ruleName":"","centerX":800,"centerY":0,"viaDiameter":30,"viaType":"NORMAL","topSolderExpansion":null,"bottomSolderExpansion":null}|
+{"type":"LINE","ticket":5,"id":"t002"}||{"netName":"GND","layerId":2,"width":10,"startX":0,"startY":500,"endX":800,"endY":500,"groupId":0,"locked":false,"zIndex":-1}|
