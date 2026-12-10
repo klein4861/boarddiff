@@ -10,7 +10,11 @@ try:
 except ImportError:  # requests 为可选依赖，未安装时功能降级
     requests = None
 
-DETAIL_URL = "https://wmsc.lcsc.com/wmsc/product/detail?product_code={lcsc}"
+DETAIL_URL = "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode={lcsc}"
+REQUEST_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    "Referer": "https://www.lcsc.com/",
+}
 CACHE_TTL_SECONDS = 24 * 60 * 60
 
 
@@ -44,7 +48,11 @@ def fetch_part(lcsc: str, cache_dir: Path) -> PartInfo | None:
 
 def _request_detail(lcsc: str) -> dict | None:
     try:
-        response = requests.get(DETAIL_URL.format(lcsc=lcsc), timeout=10)
+        response = requests.get(
+            DETAIL_URL.format(lcsc=lcsc),
+            timeout=10,
+            headers=REQUEST_HEADERS,
+        )
         response.raise_for_status()
         payload = response.json()
     except Exception:
@@ -52,38 +60,36 @@ def _request_detail(lcsc: str) -> dict | None:
 
     if not isinstance(payload, dict):
         return None
-    data = payload.get("data")
-    return data if isinstance(data, dict) else None
+    result = payload.get("result")
+    return result if isinstance(result, dict) else None
 
 
 def _parse_part(lcsc: str, data: dict) -> PartInfo:
-    product_name = _text(data.get("productName"))
-    product_model = _text(data.get("productModel"))
-    brand_name = _text(data.get("brandName"))
+    product_name = _text(data.get("productNameEn")) or _text(data.get("productModel"))
     return PartInfo(
         lcsc=lcsc,
-        name=product_name or product_model or brand_name,
-        package=product_model,
+        name=product_name,
+        package=_text(data.get("encapStandard")),
         in_stock=_positive_number(data.get("stockNumber")),
         price=_parse_price(data),
     )
 
 
 def _parse_price(data: dict) -> float | None:
-    for key in ("productPrice", "price", "usdPrice", "unitPrice"):
-        value = _to_float(data.get(key))
-        if value is not None:
-            return value
-
     price_list = data.get("productPriceList")
     if isinstance(price_list, list):
         for item in price_list:
             if not isinstance(item, dict):
                 continue
-            for key in ("productPrice", "usdPrice", "price", "currencyPrice"):
+            for key in ("usdPrice", "productPrice", "currencyPrice", "price"):
                 value = _to_float(item.get(key))
                 if value is not None:
                     return value
+
+    for key in ("productPrice", "price", "usdPrice", "unitPrice"):
+        value = _to_float(data.get(key))
+        if value is not None:
+            return value
     return None
 
 
