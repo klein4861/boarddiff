@@ -63,8 +63,7 @@ def diff_projects(old: Project, new: Project) -> DiffResult:
 
 def _project_files(project: Project) -> set[str]:
     files = {f"sch/{name}.esch2" for name in project.schematics}
-    if project.pcb is not None:
-        files.add("pcb/PCB.epcb2")
+    files.update(project.pcb_files)
     return files
 
 

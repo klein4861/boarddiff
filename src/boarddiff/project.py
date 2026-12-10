@@ -25,6 +25,7 @@ def load_project(path: str | Path) -> Project:
         for pcb_file in sorted(pcb_dir.glob("*.epcb2")):
             result = parse_file(pcb_file)
             project.parse_warnings += result.warnings
+            project.pcb_files.append(f"pcb/{pcb_file.name}")
             _fill_pcb(pcb, result.records)
         project.pcb = pcb
 

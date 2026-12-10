@@ -30,6 +30,11 @@ def test_load_project_pcb_units_mm():
     assert project.pcb.vias[0].dia_mm == pytest.approx(24 * 0.0254, abs=1e-6)
 
 
+def test_load_project_pcb_files():
+    project = load_project(FIXTURE)
+    assert project.pcb_files == ["pcb/PCB.epcb2"]
+
+
 def test_load_project_line_group_assigned_to_wire():
     project = load_project(FIXTURE)
     sch = project.schematics["SCH_1"]

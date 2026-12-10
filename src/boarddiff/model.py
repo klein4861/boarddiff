@@ -52,4 +52,5 @@ class Project:
     name: str
     schematics: dict[str, Schematic] = field(default_factory=dict)
     pcb: Pcb | None = None
+    pcb_files: list[str] = field(default_factory=list)
     parse_warnings: list[str] = field(default_factory=list)
