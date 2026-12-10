@@ -1,10 +1,26 @@
 # boarddiff
 
-嘉立创EDA `.eprj3` 工程语义 Diff 与变更审查工具。
+**给嘉立创 EDA 工程做 code review。** 语义级 diff `.eprj3`，让改板“看得见、审得了、可门禁”。
 
-把软件工程的 code review 范式带入硬件设计：对嘉立创 EDA 专业版的文件夹化工程
-格式（`.eprj3` 目录内的 `.esch2` / `.epcb2` 行式 JSON）做语义级 Diff，输出人可读的
-变更报告、风险提示与变更回归检查。
+[![CI](https://github.com/klein4861/boarddiff/actions/workflows/ci.yml/badge.svg)](https://github.com/klein4861/boarddiff/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
+[![参赛话题](https://img.shields.io/badge/%23嘉立创EDA%20AI生态热身赛-参赛项目-orange)](https://oshwhub.com/activities/ai-hardware-tool-ecosystem)
+
+![boarddiff 终端演示](docs/assets/demo.svg)
+
+## 30 秒上手
+
+```bash
+git clone https://github.com/klein4861/boarddiff.git && cd boarddiff
+pip install -e .
+boarddiff diff <旧工程目录> <新工程目录> --format markdown
+```
+
+- 对比两个 `.eprj3` 目录，或直接对比 git 引用：`boarddiff diff HEAD~1 HEAD`
+- 只看变更回归检查：`boarddiff check <旧> <新>`
+- 未安装 `lceda-pro` 时加 `--skip-validate`
+- 4 个可运行验收案例见「快速上手」与「验收案例」
 
 > 参赛话题：`#嘉立创EDA AI生态热身赛`
 
