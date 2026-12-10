@@ -1,0 +1,156 @@
+"""LCSC 商城器件信息查询（本地缓存 + 离线降级）。"""
+
+import json
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+try:
+    import requests
+except ImportError:  # requests 为可选依赖，未安装时功能降级
+    requests = None
+
+DETAIL_URL = "https://wmsc.lcsc.com/wmsc/product/detail?product_code={lcsc}"
+CACHE_TTL_SECONDS = 24 * 60 * 60
+
+
+@dataclass
+class PartInfo:
+    lcsc: str
+    name: str
+    package: str
+    in_stock: bool
+    price: float | None
+
+
+def fetch_part(lcsc: str, cache_dir: Path) -> PartInfo | None:
+    """获取器件信息；未装依赖/离线/异常/无数据时返回 None。"""
+    if requests is None:
+        return None
+
+    cache_file = Path(cache_dir) / f"{lcsc}.json"
+    cached = _read_cache(cache_file)
+    if cached is not None:
+        return cached
+
+    data = _request_detail(lcsc)
+    if data is None:
+        return None
+
+    part = _parse_part(lcsc, data)
+    _write_cache(cache_file, part)
+    return part
+
+
+def _request_detail(lcsc: str) -> dict | None:
+    try:
+        response = requests.get(DETAIL_URL.format(lcsc=lcsc), timeout=10)
+        response.raise_for_status()
+        payload = response.json()
+    except Exception:
+        return None
+
+    if not isinstance(payload, dict):
+        return None
+    data = payload.get("data")
+    return data if isinstance(data, dict) else None
+
+
+def _parse_part(lcsc: str, data: dict) -> PartInfo:
+    product_name = _text(data.get("productName"))
+    product_model = _text(data.get("productModel"))
+    brand_name = _text(data.get("brandName"))
+    return PartInfo(
+        lcsc=lcsc,
+        name=product_name or product_model or brand_name,
+        package=product_model,
+        in_stock=_positive_number(data.get("stockNumber")),
+        price=_parse_price(data),
+    )
+
+
+def _parse_price(data: dict) -> float | None:
+    for key in ("productPrice", "price", "usdPrice", "unitPrice"):
+        value = _to_float(data.get(key))
+        if value is not None:
+            return value
+
+    price_list = data.get("productPriceList")
+    if isinstance(price_list, list):
+        for item in price_list:
+            if not isinstance(item, dict):
+                continue
+            for key in ("productPrice", "usdPrice", "price", "currencyPrice"):
+                value = _to_float(item.get(key))
+                if value is not None:
+                    return value
+    return None
+
+
+def _read_cache(cache_file: Path) -> PartInfo | None:
+    try:
+        payload = json.loads(cache_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+    if not isinstance(payload, dict):
+        return None
+
+    fetched_at = payload.get("fetched_at")
+    if not isinstance(fetched_at, (int, float)):
+        return None
+    if time.time() - fetched_at > CACHE_TTL_SECONDS:
+        return None
+
+    return PartInfo(
+        lcsc=_text(payload.get("lcsc")),
+        name=_text(payload.get("name")),
+        package=_text(payload.get("package")),
+        in_stock=bool(payload.get("in_stock")),
+        price=_to_float(payload.get("price")),
+    )
+
+
+def _write_cache(cache_file: Path, part: PartInfo) -> None:
+    try:
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "fetched_at": time.time(),
+            "lcsc": part.lcsc,
+            "name": part.name,
+            "package": part.package,
+            "in_stock": part.in_stock,
+            "price": part.price,
+        }
+        cache_file.write_text(
+            json.dumps(payload, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
+
+
+def _text(value) -> str:
+    if value is None:
+        return ""
+    return str(value)
+
+
+def _positive_number(value) -> bool:
+    if value is None or isinstance(value, bool):
+        return bool(value)
+    if isinstance(value, (int, float)):
+        return value > 0
+    try:
+        return float(str(value).replace(",", "").strip()) > 0
+    except (TypeError, ValueError):
+        return False
+
+
+def _to_float(value) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
