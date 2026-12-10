@@ -24,3 +24,12 @@ def test_render_markdown_contains_net_section():
 def test_render_terminal_contains_mm():
     text = render_terminal(RESULT)
     assert "走线" in text
+
+def test_empty_component_tables_render_none_not_blank_row():
+    from boarddiff.diff import ComponentDiff, DiffResult, NetDiff, PcbDiff
+    from boarddiff.report import render_markdown
+
+    result = DiffResult(components=ComponentDiff(), nets=NetDiff(), pcb=PcbDiff())
+    text = render_markdown(result, findings=[])
+    assert "|  |  |  |  |  |  |" not in text
+    assert "### 新增元件\n- 无" in text

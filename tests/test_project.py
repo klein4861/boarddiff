@@ -48,3 +48,24 @@ def test_load_project_line_group_assigned_to_wire():
     assert len(lines) == 1
     assert lines[0].payload["lineGroup"] == "w001"
     assert lines[0].payload["startX"] == 120
+
+
+def test_load_project_accepts_real_via_fields(tmp_path):
+    root = tmp_path / "RealVia"
+    root.mkdir()
+    (root / "RealVia.eprj3").write_text(
+        '{"type":"META","ticket":1,"id":"META"}||{"name":"RealVia","version":"3.0"}|' + "\n",
+        encoding="utf-8",
+    )
+    pcb_dir = root / "pcb"
+    pcb_dir.mkdir()
+    (pcb_dir / "PCB.epcb2").write_text(
+        '{"type":"VIA","ticket":2,"id":"v1"}||{"netName":"+5V","centerX":118.1205,"centerY":-3818.9252,"holeDiameter":118.1102,"viaDiameter":157.4803}|' + "\n",
+        encoding="utf-8",
+    )
+    project = load_project(root)
+    via = project.pcb.vias[0]
+    assert via.x > 0
+    assert via.y < 0
+    assert via.dia_mm > 0
+    assert via.hole_mm > 0

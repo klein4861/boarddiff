@@ -27,3 +27,19 @@ def test_dochead_is_known_type():
     result = parse_text(line + "\n")
     assert len(result.records) == 1
     assert result.warnings == []
+
+
+def test_known_pcb_types_do_not_warn():
+    lines = [
+        '{"type":"TEARDROP","ticket":1,"id":"t1"}||{}|',
+        '{"type":"RULE","ticket":2,"id":"r1"}||{}|',
+        '{"type":"PRIMITIVE","ticket":3,"id":"p1"}||{}|',
+        '{"type":"LAYER_PHYS","ticket":4,"id":"l1"}||{}|',
+        '{"type":"SILK_OPTS","ticket":5,"id":"s1"}||{}|',
+        '{"type":"PANELIZE","ticket":6,"id":"pn1"}||{}|',
+        '{"type":"STRING","ticket":7,"id":"st1"}||{}|',
+        '{"type":"ACTIVE_LAYER","ticket":8,"id":"a1"}||{}|',
+        '{"type":"PREFERENCE","ticket":9,"id":"pf1"}||{}|',
+    ]
+    result = parse_text("\n".join(lines) + "\n")
+    assert result.warnings == []

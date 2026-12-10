@@ -51,7 +51,11 @@ Section "3. 案例三：PCB 改版（走线与过孔）"
 Note "预期：走线/过孔增删统计，按网络汇总，坐标统一换算为 mm"
 Run "boarddiff diff tests/fixtures/basic tests/fixtures/basic_v2/case3 --format markdown"
 
-Section "4. 异常演示：坏行容错"
+Section "4. 真实工程：两个 PCB 布线版本对比"
+Note "来自真实 .epro2 工程：同一数字秒表设计的两版布线（1023 vs 1015 条走线）"
+Run "boarddiff diff tmp_compare/verA tmp_compare/verB --format markdown --skip-validate"
+
+Section "5. 异常演示：坏行容错"
 Note "在工程中插入一行无法解析的内容，工具应跳过坏行并继续输出报告"
 $demo = "tests/fixtures/basic_v2/_demo_bad"
 if (Test-Path $demo) { Remove-Item $demo -Recurse -Force }
@@ -60,11 +64,11 @@ Add-Content -Path "$demo/sch/SCH_1.esch2" -Value "this is a broken line"
 Run "boarddiff diff tests/fixtures/basic $demo --format markdown --skip-validate"
 Remove-Item $demo -Recurse -Force
 
-Section "5. 可选增强：AI 变更摘要（DeepSeek）"
+Section "6. 可选增强：AI 变更摘要（DeepSeek）"
 Note "同一份 diff 交给模型生成自然语言说明；默认关闭，核心逻辑不依赖模型"
 Run "boarddiff diff tests/fixtures/basic tests/fixtures/basic_v2/case2 --format markdown --skip-validate --ai-summary"
 
-Section "6. 完成情况"
+Section "7. 完成情况"
 Note "P0：语义 Diff / 三种报告 / git 双 commit / validate 门禁 已完成"
 Note "P1：风险规则 R1-R5 / 回归检查 C1-C5 / BOM / LCSC / CI 与 PR 评论 已完成"
 Note "限制：图页无 PIN 行，引脚归属为元件粒度近似；format.validate 需传工程目录"

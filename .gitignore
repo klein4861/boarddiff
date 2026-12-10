@@ -6,3 +6,5 @@ dist/
 .venv/
 
 scripts/obs_record.py
+
+tmp_compare/

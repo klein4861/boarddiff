@@ -5,7 +5,13 @@ from pathlib import Path
 KNOWN_TYPES = {"DOCHEAD", "META", "CANVAS", "COMPONENT", "ATTR", "LINE", "WIRE", "BUS", "NET",
                "NET_FLAG", "JUNCTION", "PIN", "TEXT", "ARC", "CIRCLE", "RECT",
                "POLY", "BEZIER", "BUSENTRY", "VIA", "PAD", "POUR", "FILL",
-               "REGION", "LAYER", "TRACK", "PAD_NET", "FOOTPRINT_NET", "POURED"}
+               "REGION", "LAYER", "TRACK", "PAD_NET", "FOOTPRINT_NET", "POURED",
+               "TEARDROP", "RULE", "RULE_TEMPLATE", "RULE_SELECTOR",
+               "PRIMITIVE", "LAYER_PHYS", "LAYER_FILL", "ACTIVE_LAYER",
+               "SILK_OPTS", "PANELIZE", "STRING", "FONT", "ELE_PLACEHOLDER",
+               "META_MODIFY", "DELETE_DOC", "PART", "OBJ", "TABLE", "IMAGE",
+               "BLOB", "SCH", "SCH_PAGE", "PCB", "BOARD", "CONFIG", "DEVICE",
+               "SYMBOL", "FOOTPRINT", "SIMULATION", "PREFERENCE"}
 
 
 @dataclass

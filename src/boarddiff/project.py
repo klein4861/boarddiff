@@ -170,6 +170,17 @@ def _json_uuid(value) -> str:
     return str(uuid) if uuid else ""
 
 
+def _first_float(payload: dict, *keys: str) -> float:
+    for key in keys:
+        value = payload.get(key)
+        if value is not None:
+            try:
+                return float(value)
+            except (TypeError, ValueError):
+                continue
+    return 0.0
+
+
 def _fill_pcb(pcb: Pcb, records: list) -> None:
     for record in records:
         payload = record.payload
@@ -186,8 +197,8 @@ def _fill_pcb(pcb: Pcb, records: list) -> None:
         elif record.type == "VIA":
             pcb.vias.append(Via(
                 net=str(payload.get("netName", "")),
-                x=float(payload.get("x", 0)) * MM_PER_MIL,
-                y=float(payload.get("y", 0)) * MM_PER_MIL,
-                dia_mm=float(payload.get("diameter", 0)) * MM_PER_MIL,
-                hole_mm=float(payload.get("holeDiameter", 0)) * MM_PER_MIL,
+                x=_first_float(payload, "x", "centerX") * MM_PER_MIL,
+                y=_first_float(payload, "y", "centerY") * MM_PER_MIL,
+                dia_mm=_first_float(payload, "diameter", "viaDiameter") * MM_PER_MIL,
+                hole_mm=_first_float(payload, "holeDiameter") * MM_PER_MIL,
             ))

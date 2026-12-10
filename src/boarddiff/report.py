@@ -215,7 +215,7 @@ def _component_table(headers: list[str], components: list[Component]) -> list[st
             + " |"
         )
     if not components:
-        lines.append("| " + " | ".join("" for _ in headers) + " |")
+        return ["- 无"]
     return lines
 
 
@@ -239,7 +239,7 @@ def _modified_table(result: DiffResult) -> list[str]:
                 + " |"
             )
     if not result.components.modified:
-        lines.append("| " + " | ".join("" for _ in headers) + " |")
+        return ["- 无"]
     return lines
 
 
