@@ -473,7 +473,7 @@ def test_added_and_removed():
 
 - [ ] **Step 2: 确认失败** `pytest tests/test_match.py -v`，预期 FAIL。
 
-- [ ] **Step 3: 实现** `match.py`：第一轮按位号双向唯一匹配；第二轮对剩余项按 LCSC 号唯一匹配；第三轮按坐标（曼哈顿距离 ≤ 500，取全局最近且唯一）匹配；剩余生成 `unmatched` 对（old-only 与 new-only）。
+- [ ] **Step 3: 实现** `match.py`：第一轮按位号双向唯一匹配；第二轮对剩余项按 LCSC 号唯一匹配；第三轮按坐标（曼哈顿距离 ≤ 500，互为唯一最近贪心匹配，距离并列时保守不配对）；剩余生成 `unmatched` 对（old-only 与 new-only）。
 
 - [ ] **Step 4: 验证通过** `pytest tests/test_match.py -v`，预期 PASS。
 
