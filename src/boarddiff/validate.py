@@ -11,11 +11,16 @@ _SEVERITY_ZH = {"error": "错误", "warning": "警告", "info": "信息"}
 
 def validate_project(path: Path, lceda_pro: str = "lceda-pro") -> list[str]:
     """调用 lceda-pro ``format validate`` 校验工程，返回问题描述列表。"""
+    root = Path(path)
+    if root.is_file() and root.suffix.lower() == ".eprj3":
+        raise BoarddiffError(
+            "format.validate 不支持顶层 .eprj3 文件，请传入工程目录，或直接校验 .esch2/.epcb2 文件"
+        )
+
     exe = shutil.which(lceda_pro)
     if exe is None:
         raise BoarddiffError("未找到 lceda-pro，请安装嘉立创EDA专业版")
 
-    root = Path(path)
     files = _collect_files(root)
     problems: list[str] = []
     for file in files:
