@@ -945,7 +945,7 @@ def test_fetch_offline_returns_none(tmp_path):
 ```
 
 - [ ] **Step 2: 确认失败**
-- [ ] **Step 3: 实现** `bom.py` 直接遍历 `project.schematics[].components`；`lcsc.py` 使用 `requests.get(f"https://wmsc.lcsc.com/wmsc/product/detail?product_code={lcsc}", timeout=10)`，成功时解析 JSON 中 `data.productName/productModel/brandName/stockNumber` 与价格字段（无价格字段时 `price=None`），写入缓存 `cache_dir/<lcsc>.json`（含 `fetched_at`，24 小时内命中缓存不重复请求）；任何异常/超时返回 `None`。
+- [ ] **Step 3: 实现** `bom.py` 直接遍历 `project.schematics[].components`；`lcsc.py` 使用 `requests.get(f"https://wmsc.lcsc.com/ftps/wm/product/detail?productCode={lcsc}", timeout=10, headers={"User-Agent": UA, "Referer": "https://www.lcsc.com/"})`，成功时解析 JSON 中 `data.productName/productModel/brandName/stockNumber` 与价格字段（无价格字段时 `price=None`），写入缓存 `cache_dir/<lcsc>.json`（含 `fetched_at`，24 小时内命中缓存不重复请求）；任何异常/超时返回 `None`。
 - [ ] **Step 4: 验证通过**
 - [ ] **Step 5: 提交** `git add -A && git commit -m "feat: BOM 对比视图与 LCSC 器件信息（缓存+离线降级）"`
 
