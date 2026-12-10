@@ -16,5 +16,33 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git checkout "$GITHUB_HEAD_REF" --quiet || git checkout "$GITHUB_HEAD_REF" --quiet 2>/dev/null || true
+          set -euo pipefail
+
+          fetch_ref() {
+            local src="$1"
+            local dst="$2"
+            git fetch origin "+${src}:${dst}" || git fetch origin "+${src}:${dst}"
+          }
+
+          base_src="refs/heads/${GITHUB_BASE_REF}"
+          base_dst="refs/remotes/origin/${GITHUB_BASE_REF}"
+          if ! fetch_ref "$base_src" "$base_dst"; then
+            echo "::error::无法 fetch 基准分支: ${base_src}" >&2
+            exit 1
+          fi
+
+          pr_number="$(echo "${GITHUB_REF}" | sed -nE 's#^refs/pull/([0-9]+)/merge$#\1#p')"
+          if [ -n "$pr_number" ]; then
+            head_src="refs/pull/${pr_number}/head"
+            head_dst="refs/remotes/origin/pr-head"
+          else
+            head_src="refs/heads/${GITHUB_HEAD_REF}"
+            head_dst="refs/remotes/origin/${GITHUB_HEAD_REF}"
+          fi
+          if ! fetch_ref "$head_src" "$head_dst"; then
+            echo "::error::无法 fetch PR head: ${head_src}" >&2
+            exit 1
+          fi
+
+          export PR_NUMBER="$pr_number"
           python scripts/pr_report.py
