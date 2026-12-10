@@ -1,8 +1,8 @@
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 from boarddiff.match import match_components
-from boarddiff.model import Component, Net, Pcb, Track, Via
+from boarddiff.model import Component, Net, Pcb, Project, Track, Via
 
 
 @dataclass
@@ -33,6 +33,77 @@ class PcbDiff:
     vias_added: int = 0
     vias_removed: int = 0
     net_stats: dict[str, tuple[int, int]] = field(default_factory=dict)  # net -> (added, removed)
+
+
+@dataclass
+class DiffResult:
+    components: ComponentDiff
+    nets: NetDiff
+    pcb: PcbDiff
+    files_added: list[str] = field(default_factory=list)
+    files_removed: list[str] = field(default_factory=list)
+    parse_warnings: list[str] = field(default_factory=list)
+
+
+def diff_projects(old: Project, new: Project) -> DiffResult:
+    old_files = _project_files(old)
+    new_files = _project_files(new)
+    return DiffResult(
+        components=diff_components(
+            _collect_components(old),
+            _collect_components(new),
+        ),
+        nets=diff_nets(_collect_nets(old), _collect_nets(new)),
+        pcb=diff_pcb(old.pcb, new.pcb),
+        files_added=sorted(new_files - old_files),
+        files_removed=sorted(old_files - new_files),
+        parse_warnings=list(old.parse_warnings) + list(new.parse_warnings),
+    )
+
+
+def _project_files(project: Project) -> set[str]:
+    files = {f"sch/{name}.esch2" for name in project.schematics}
+    if project.pcb is not None:
+        files.add("pcb/PCB.epcb2")
+    return files
+
+
+def _collect_components(project: Project) -> list[Component]:
+    designator_counts = Counter(
+        component.designator.strip()
+        for schematic in project.schematics.values()
+        for component in schematic.components
+        if component.designator.strip()
+    )
+    duplicated = {
+        designator
+        for designator, count in designator_counts.items()
+        if count > 1
+    }
+
+    components: list[Component] = []
+    for page in sorted(project.schematics):
+        for component in project.schematics[page].components:
+            clone = Component(
+                designator=component.designator,
+                lcsc=component.lcsc,
+                device_name=component.device_name,
+                footprint=component.footprint,
+                page=page,
+                attrs=dict(component.attrs),
+                uuid=component.uuid,
+            )
+            if component.designator.strip() in duplicated:
+                clone.designator = f"{page}:{component.designator}"
+            components.append(clone)
+    return components
+
+
+def _collect_nets(project: Project) -> list[Net]:
+    nets: list[Net] = []
+    for page in sorted(project.schematics):
+        nets.extend(project.schematics[page].nets)
+    return nets
 
 
 def diff_components(old: list[Component], new: list[Component]) -> ComponentDiff:

@@ -1,8 +1,12 @@
 import importlib.metadata
+from pathlib import Path
 
 import typer
 
+from boarddiff.diff import diff_projects
 from boarddiff.errors import BoarddiffError
+from boarddiff.project import load_project
+from boarddiff.report import render_json, render_markdown, render_terminal
 
 app = typer.Typer(name="boarddiff", help="嘉立创EDA .eprj3 工程语义 Diff 与变更审查工具")
 
@@ -21,6 +25,39 @@ def main(
 
 
 @app.command()
-def diff() -> None:
-    """对比两个工程并输出变更报告（Task 8 实现）。"""
-    raise BoarddiffError("diff 命令将在 Task 8 实现")
+def diff(
+    old: str,
+    new: str,
+    format: str = typer.Option("terminal", "--format", help="输出格式: terminal | markdown | json"),
+    output: Path | None = typer.Option(None, "--output", help="输出文件路径，默认输出到 stdout"),
+    skip_validate: bool = typer.Option(False, "--skip-validate", help="跳过 lceda-pro 校验（暂未启用）"),
+) -> None:
+    """对比两个工程并输出变更报告。"""
+    try:
+        old_project = load_project(old)
+    except (FileNotFoundError, StopIteration) as exc:
+        raise BoarddiffError(f"无法加载旧工程: {old}") from exc
+
+    try:
+        new_project = load_project(new)
+    except (FileNotFoundError, StopIteration) as exc:
+        raise BoarddiffError(f"无法加载新工程: {new}") from exc
+
+    result = diff_projects(old_project, new_project)
+
+    if format == "terminal":
+        text = render_terminal(result)
+    elif format == "markdown":
+        text = render_markdown(result)
+    elif format == "json":
+        text = render_json(result)
+    else:
+        raise BoarddiffError(f"未知输出格式: {format}（可用 terminal/markdown/json）")
+
+    if output is None:
+        typer.echo(text)
+        return
+
+    if output.parent and not output.parent.exists():
+        raise BoarddiffError(f"输出目录不存在: {output.parent}")
+    output.write_text(text, encoding="utf-8")

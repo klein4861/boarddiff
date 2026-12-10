@@ -1,0 +1,26 @@
+import json
+
+from boarddiff.diff import ComponentDiff, DiffResult, NetDiff, PcbDiff
+from boarddiff.report import render_json, render_markdown, render_terminal
+
+RESULT = DiffResult(
+    components=ComponentDiff(added=[], removed=[], modified=[]),
+    nets=NetDiff(added=["GND"], removed=[]),
+    pcb=PcbDiff(tracks_added=0, tracks_removed=1),
+    files_added=[], files_removed=[],
+)
+
+
+def test_render_json_roundtrip():
+    data = json.loads(render_json(RESULT))
+    assert data["nets"]["added"] == ["GND"]
+
+
+def test_render_markdown_contains_net_section():
+    md = render_markdown(RESULT)
+    assert "## 网络变更" in md and "GND" in md
+
+
+def test_render_terminal_contains_mm():
+    text = render_terminal(RESULT)
+    assert "走线" in text
