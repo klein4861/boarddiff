@@ -145,6 +145,7 @@ boarddiff diff HEAD~1 HEAD --format markdown > expected.md
 | `--skip-validate` | 开关 | 关闭 | 跳过 `lceda-pro format validate` 合法性门禁 |
 | `--bom` | 开关 | 关闭 | 追加 BOM 对比表 |
 | `--lcsc` | 开关 | 关闭 | 追加 LCSC 商城信息（需安装 `[lcsc]` 依赖） |
+| `--ai-summary` | 开关 | 关闭 | 追加 AI 变更摘要（需设置 `BOARDDIFF_AI_*` 环境变量） |
 | `--help` | 开关 | — | 显示帮助 |
 
 ### `boarddiff check OLD NEW`
@@ -161,6 +162,22 @@ boarddiff diff HEAD~1 HEAD --format markdown > expected.md
 | --- | --- |
 | `--version` | 打印版本号 |
 | `--help` | 显示帮助 |
+
+## 可选：AI 变更摘要
+
+在报告末尾追加一段自然语言变更说明。默认关闭，核心 diff、风险规则与检查不依赖任何模型。
+
+```bash
+export BOARDDIFF_AI_BASE_URL="https://api.deepseek.com/v1"
+export BOARDDIFF_AI_MODEL="deepseek-chat"
+export BOARDDIFF_AI_API_KEY="<your-key>"
+
+boarddiff diff OLD NEW --format markdown --ai-summary
+```
+
+- 支持任意 OpenAI 兼容接口（DeepSeek、Qwen、Kimi、GLM 等）；
+- 模型服务不可达时自动跳过并给出警告，本地报告照常输出；
+- 验证记录见 [docs/ai-validation.md](docs/ai-validation.md)。
 
 ## 已知限制
 

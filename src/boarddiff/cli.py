@@ -9,6 +9,7 @@ from rich.console import Console
 from rich.table import Table
 
 from boarddiff import lcsc as lcsc_module
+from boarddiff.ai import config_from_env, summarize
 from boarddiff.bom import build_bom, diff_bom
 from boarddiff.check import CheckFinding, run_checks, run_editor_check
 from boarddiff.diff import DiffResult, diff_projects
@@ -47,6 +48,9 @@ def diff(
     skip_validate: bool = typer.Option(False, "--skip-validate", help="跳过 lceda-pro 校验"),
     bom: bool = typer.Option(False, "--bom", help="追加 BOM 对比表"),
     lcsc: bool = typer.Option(False, "--lcsc", help="追加器件商城信息（需安装 [lcsc] 依赖）"),
+    ai_summary: bool = typer.Option(
+        False, "--ai-summary", help="追加 AI 变更摘要（需设置 BOARDDIFF_AI_* 环境变量）"
+    ),
 ) -> None:
     """对比两个工程并输出变更报告。"""
     old_path = resolve_ref(old)
@@ -75,20 +79,27 @@ def diff(
     bom_rows = diff_bom(build_bom(old_project), build_bom(new_project)) if bom else []
     lcsc_parts, lcsc_degraded = _collect_lcsc(new_project) if lcsc else ({}, [])
 
+    ai_text = None
+    if ai_summary:
+        try:
+            ai_text = summarize(result, config_from_env())
+        except BoarddiffError as exc:
+            typer.echo(f"警告：{exc}；已跳过 AI 摘要。", err=True)
+
     if format == "terminal":
-        text = render_terminal(result, findings)
+        text = render_terminal(result, findings, ai_summary=ai_text)
         if bom:
             text += _render_bom_terminal(bom_rows)
         if lcsc:
             text += _render_lcsc_terminal(lcsc_parts, lcsc_degraded)
     elif format == "markdown":
-        text = render_markdown(result, findings)
+        text = render_markdown(result, findings, ai_summary=ai_text)
         if bom:
             text += _render_bom_markdown(bom_rows)
         if lcsc:
             text += _render_lcsc_markdown(lcsc_parts, lcsc_degraded)
     elif format == "json":
-        text = render_json(result)
+        text = render_json(result, ai_summary=ai_text)
         if bom or lcsc:
             text = _render_json_extended(
                 result,
@@ -97,6 +108,7 @@ def diff(
                 lcsc_degraded,
                 include_bom=bom,
                 include_lcsc=lcsc,
+                ai_summary=ai_text,
             )
     else:
         raise BoarddiffError(f"未知输出格式: {format}（可用 terminal/markdown/json）")
@@ -307,8 +319,11 @@ def _render_json_extended(
     lcsc_degraded: list[str],
     include_bom: bool,
     include_lcsc: bool,
+    ai_summary: str | None = None,
 ) -> str:
     payload = asdict(result)
+    if ai_summary:
+        payload["ai_summary"] = ai_summary
     if include_bom:
         payload["bom"] = bom_rows
     if include_lcsc:

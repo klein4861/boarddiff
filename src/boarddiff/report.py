@@ -15,6 +15,7 @@ SCH_COORD_MM = 0.254  # 原理图坐标单位 0.01 inch，换算为 mm
 def render_terminal(
     result: DiffResult,
     findings: list[RiskFinding] | None = None,
+    ai_summary: str | None = None,
 ) -> str:
     buffer = StringIO()
     console = Console(file=buffer, force_terminal=False, width=120)
@@ -74,12 +75,18 @@ def render_terminal(
     if not findings:
         console.print("  无")
 
+    if ai_summary:
+        console.print()
+        console.print("## AI 变更摘要")
+        console.print(f"  {ai_summary}")
+
     return buffer.getvalue()
 
 
 def render_markdown(
     result: DiffResult,
     findings: list[RiskFinding] | None = None,
+    ai_summary: str | None = None,
 ) -> str:
     lines: list[str] = ["# 工程变更报告", ""]
 
@@ -157,11 +164,20 @@ def render_markdown(
     if not findings:
         lines.append("- 无")
 
+    if ai_summary:
+        lines.append("")
+        lines.append("## AI 变更摘要")
+        lines.append("")
+        lines.append(ai_summary)
+
     return "\n".join(lines).rstrip() + "\n"
 
 
-def render_json(result: DiffResult) -> str:
-    return json.dumps(asdict(result), ensure_ascii=False, indent=2)
+def render_json(result: DiffResult, ai_summary: str | None = None) -> str:
+    data = asdict(result)
+    if ai_summary:
+        data["ai_summary"] = ai_summary
+    return json.dumps(data, ensure_ascii=False, indent=2)
 
 
 def _print_file_changes(console: Console, result: DiffResult) -> None:
