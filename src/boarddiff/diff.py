@@ -1,7 +1,8 @@
+from collections import defaultdict
 from dataclasses import dataclass, field
 
 from boarddiff.match import match_components
-from boarddiff.model import Component, Net
+from boarddiff.model import Component, Net, Pcb, Track, Via
 
 
 @dataclass
@@ -23,6 +24,15 @@ class NetDiff:
     added: list[str] = field(default_factory=list)
     removed: list[str] = field(default_factory=list)
     modified: list[dict] = field(default_factory=list)
+
+
+@dataclass
+class PcbDiff:
+    tracks_added: int = 0
+    tracks_removed: int = 0
+    vias_added: int = 0
+    vias_removed: int = 0
+    net_stats: dict[str, tuple[int, int]] = field(default_factory=dict)  # net -> (added, removed)
 
 
 def diff_components(old: list[Component], new: list[Component]) -> ComponentDiff:
@@ -73,11 +83,57 @@ def diff_nets(old: list[Net], new: list[Net]) -> NetDiff:
     return result
 
 
+def diff_pcb(old: Pcb | None, new: Pcb | None) -> PcbDiff:
+    result = PcbDiff()
+    old_tracks = {_track_key(track) for track in (old.tracks if old else [])}
+    new_tracks = {_track_key(track) for track in (new.tracks if new else [])}
+    old_vias = {_via_key(via) for via in (old.vias if old else [])}
+    new_vias = {_via_key(via) for via in (new.vias if new else [])}
+
+    tracks_added = new_tracks - old_tracks
+    tracks_removed = old_tracks - new_tracks
+    vias_added = new_vias - old_vias
+    vias_removed = old_vias - new_vias
+
+    result.tracks_added = len(tracks_added)
+    result.tracks_removed = len(tracks_removed)
+    result.vias_added = len(vias_added)
+    result.vias_removed = len(vias_removed)
+
+    stats: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    for key in tracks_removed | vias_removed:
+        stats[key[0]][1] += 1
+    for key in tracks_added | vias_added:
+        stats[key[0]][0] += 1
+    result.net_stats = {
+        net: (added, removed)
+        for net, (added, removed) in sorted(stats.items())
+    }
+
+    return result
+
+
 def _net_pins(nets: list[Net]) -> dict[str, set[tuple[str, str]]]:
     result: dict[str, set[tuple[str, str]]] = {}
     for net in nets:
         result.setdefault(net.name, set()).update(net.pins)
     return result
+
+
+def _track_key(track: Track) -> tuple:
+    return (
+        track.net,
+        track.layer,
+        round(track.x1, 2),
+        round(track.y1, 2),
+        round(track.x2, 2),
+        round(track.y2, 2),
+        round(track.width_mm, 3),
+    )
+
+
+def _via_key(via: Via) -> tuple:
+    return (via.net, round(via.x, 2), round(via.y, 2), round(via.dia_mm, 3))
 
 
 def _changed_fields(
