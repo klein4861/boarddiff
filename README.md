@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![参赛话题](https://img.shields.io/badge/%23嘉立创EDA%20AI生态热身赛-参赛项目-orange)](https://oshwhub.com/activities/ai-hardware-tool-ecosystem)
 
-![boarddiff 终端演示](docs/assets/demo.svg)
+![boarddiff 终端演示](docs/assets/demo.png)
 
 ## 30 秒上手
 

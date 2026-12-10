@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from typer.testing import CliRunner
@@ -11,8 +12,9 @@ BASE = Path(__file__).parent / "fixtures" / "basic"
 def test_help_lists_verbose_and_no_color():
     result = runner.invoke(app, ["diff", "--help"])
     assert result.exit_code == 0
-    assert "--verbose" in result.stdout
-    assert "--no-color" in result.stdout
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", result.stdout)
+    assert "--verbose" in plain
+    assert "--no-color" in plain
 
 
 def test_diff_terminal_is_plain_without_ansi():
