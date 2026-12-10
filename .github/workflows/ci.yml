@@ -11,7 +11,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install -e .
+      - run: pip install -e ".[dev]"
       - run: pytest tests -q
   cases:
     needs: test
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install -e .
+      - run: pip install -e ".[dev]"
       - name: 案例 1 回归
         run: |
           boarddiff diff tests/fixtures/basic tests/fixtures/basic_v2/case1 --format markdown --skip-validate > /tmp/case1.md
