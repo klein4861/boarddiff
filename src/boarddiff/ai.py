@@ -1,8 +1,10 @@
 import json
 import os
+import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from collections.abc import Iterator
+from dataclasses import dataclass, field
 
 from boarddiff.diff import DiffResult
 from boarddiff.errors import BoarddiffError
@@ -18,6 +20,11 @@ class AiConfig:
     base_url: str
     model: str
     api_key: str = ""
+    provider: str = "custom"
+    api_key_env: str = ""
+    stream: bool = False
+    timeout: int = 60
+    headers: dict[str, str] = field(default_factory=dict)
 
 
 def config_from_env() -> AiConfig:
@@ -104,3 +111,127 @@ def summarize(result: DiffResult, config: AiConfig, timeout: int = 60) -> str:
     if not content:
         raise BoarddiffError("AI 摘要返回内容为空")
     return content
+
+
+REPL_SYSTEM_PROMPT = (
+    "你是硬件设计评审助手。只根据用户提供的工程变更摘要和风险列表回答，"
+    "不要编造摘要中没有的信息，不要执行命令或修改文件。"
+    "以中文为主，常见技术术语可以中英结合。"
+)
+
+
+def _iter_sse(lines) -> Iterator[str]:
+    for raw in lines:
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8")
+        line = raw.strip()
+        if not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if data == "[DONE]":
+            break
+        try:
+            payload = json.loads(data)
+        except json.JSONDecodeError:
+            continue
+        try:
+            delta = payload["choices"][0].get("delta", {})
+        except (KeyError, IndexError, TypeError):
+            continue
+        if not isinstance(delta, dict):
+            continue
+        content = delta.get("content")
+        if content:
+            yield str(content)
+
+
+def _headers(config: AiConfig) -> dict:
+    headers = {"Content-Type": "application/json"}
+    headers.update(config.headers)
+    if config.api_key:
+        headers["Authorization"] = f"Bearer {config.api_key}"
+    return headers
+
+
+def _stream_request(messages: list[dict], config: AiConfig) -> Iterator[str]:
+    url = config.base_url.rstrip("/") + "/chat/completions"
+    payload = {
+        "model": config.model,
+        "messages": messages,
+        "temperature": 0.3,
+        "max_tokens": 800,
+        "stream": True,
+    }
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers=_headers(config),
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=config.timeout) as response:
+            yield from _iter_sse(response)
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise BoarddiffError(f"流式请求失败：{exc}") from exc
+
+
+def _complete_request(messages: list[dict], config: AiConfig) -> str:
+    url = config.base_url.rstrip("/") + "/chat/completions"
+    payload = {
+        "model": config.model,
+        "messages": messages,
+        "temperature": 0.3,
+        "max_tokens": 800,
+        "stream": False,
+    }
+    data = _post_json(url, payload, _headers(config), config.timeout)
+    try:
+        message = data["choices"][0]["message"]
+        content = (message.get("content") or message.get("reasoning_content") or "").strip()
+    except (KeyError, IndexError, TypeError) as exc:
+        raise BoarddiffError("AI 返回结构异常") from exc
+    if not content:
+        raise BoarddiffError("AI 返回内容为空")
+    return content
+
+
+def chat_reply(
+    question: str,
+    context: str,
+    config: AiConfig,
+    history: list[dict] | None = None,
+) -> Iterator[str]:
+    messages = [{"role": "system", "content": REPL_SYSTEM_PROMPT}]
+    if history:
+        messages.extend(history[-6:])
+    messages.append(
+        {
+            "role": "user",
+            "content": f"工程变更摘要：\n{context}\n\n问题：{question}",
+        }
+    )
+    if config.stream:
+        try:
+            yield from _stream_request(messages, config)
+            return
+        except BoarddiffError:
+            pass
+    yield _complete_request(messages, config)
+
+
+def test_connection(config: AiConfig, timeout: int | None = None) -> float:
+    started = time.perf_counter()
+    url = config.base_url.rstrip("/") + "/chat/completions"
+    _post_json(
+        url,
+        {
+            "model": config.model,
+            "messages": [{"role": "user", "content": "ping"}],
+            "temperature": 0,
+            "max_tokens": 1,
+            "stream": False,
+        },
+        _headers(config),
+        timeout or config.timeout,
+    )
+    return time.perf_counter() - started

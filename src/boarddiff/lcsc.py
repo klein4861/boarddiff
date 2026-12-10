@@ -5,6 +5,9 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from boarddiff.errors import BoarddiffError
+from boarddiff.model import Project
+
 try:
     import requests
 except ImportError:  # requests 为可选依赖，未安装时功能降级
@@ -25,6 +28,33 @@ class PartInfo:
     package: str
     in_stock: bool
     price: float | None
+
+
+def collect_parts(
+    project: Project,
+    cache_dir: Path,
+) -> tuple[dict[str, PartInfo], list[str]]:
+    """收集工程中全部 LCSC 器件信息，返回（有货器件，降级/缺货编码）。"""
+    if requests is None:
+        raise BoarddiffError('未安装 requests 依赖，请先执行: pip install -e ".[lcsc]"')
+
+    codes = sorted(
+        {
+            component.lcsc.strip()
+            for schematic in project.schematics.values()
+            for component in schematic.components
+            if component.lcsc.strip()
+        }
+    )
+    parts: dict[str, PartInfo] = {}
+    degraded: list[str] = []
+    for code in codes:
+        part = fetch_part(code, cache_dir)
+        if part is None or not part.in_stock:
+            degraded.append(code)
+        else:
+            parts[code] = part
+    return parts, degraded
 
 
 def fetch_part(lcsc: str, cache_dir: Path) -> PartInfo | None:

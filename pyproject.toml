@@ -3,7 +3,7 @@ name = "boarddiff"
 version = "0.1.0"
 description = "嘉立创EDA .eprj3 工程语义 Diff 与变更审查工具"
 requires-python = ">=3.10"
-dependencies = ["typer>=0.12", "rich>=13"]
+dependencies = ["typer>=0.12", "rich>=13", "prompt_toolkit>=3.0"]
 
 [project.optional-dependencies]
 lcsc = ["requests>=2.31"]

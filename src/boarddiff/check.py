@@ -5,6 +5,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from boarddiff.diff import DiffResult
 from boarddiff.errors import BoarddiffError
 from boarddiff.model import Project
 
@@ -81,6 +82,18 @@ def run_checks(project: Project, changed: list[str]) -> list[CheckFinding]:
             )
 
     return findings
+
+
+def changed_designators(result: DiffResult) -> list[str]:
+    """从 DiffResult 收集发生变更的位号。"""
+    changed: set[str] = set()
+    for component in result.components.added:
+        if component.designator.strip():
+            changed.add(component.designator.strip())
+    for change in result.components.modified:
+        if change.designator.strip():
+            changed.add(change.designator.strip())
+    return sorted(changed)
 
 
 def run_editor_check(path: Path, lceda_pro: str = "lceda-pro") -> CheckFinding:

@@ -1,0 +1,54 @@
+from pathlib import Path
+
+from typer.testing import CliRunner
+
+from boarddiff.cli import app
+
+runner = CliRunner()
+BASE = Path(__file__).parent / "fixtures" / "basic"
+
+
+def test_help_lists_verbose_and_no_color():
+    result = runner.invoke(app, ["diff", "--help"])
+    assert result.exit_code == 0
+    assert "--verbose" in result.stdout
+    assert "--no-color" in result.stdout
+
+
+def test_diff_terminal_is_plain_without_ansi():
+    result = runner.invoke(
+        app,
+        ["diff", str(BASE), str(BASE), "--skip-validate", "--no-color"],
+    )
+    assert result.exit_code == 0
+    assert "工程变更审查" in result.stdout
+    assert "\x1b[" not in result.stdout
+
+
+def test_output_file_has_no_ansi(tmp_path):
+    output = tmp_path / "report.txt"
+    result = runner.invoke(
+        app,
+        [
+            "diff",
+            str(BASE),
+            str(BASE),
+            "--skip-validate",
+            "--output",
+            str(output),
+        ],
+    )
+    assert result.exit_code == 0
+    text = output.read_text(encoding="utf-8")
+    assert "\x1b[" not in text
+    assert "工程变更审查" in text
+
+
+def test_no_color_env_is_respected(monkeypatch):
+    monkeypatch.setenv("NO_COLOR", "1")
+    result = runner.invoke(
+        app,
+        ["diff", str(BASE), str(BASE), "--skip-validate"],
+    )
+    assert result.exit_code == 0
+    assert "\x1b[" not in result.stdout

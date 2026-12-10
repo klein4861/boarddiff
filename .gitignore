@@ -8,3 +8,4 @@ dist/
 scripts/obs_record.py
 
 tmp_compare/
+.boarddiff.json
