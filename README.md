@@ -49,19 +49,35 @@ BOM 对比、LCSC 商城信息与变更回归检查，让改板“看得见、�
 
 ## 安装
 
-要求 Python 3.10+。核心运行时依赖仅 `typer` 与 `rich`。
+要求 Python 3.10+。核心运行时依赖为 `typer`、`rich` 与 `prompt_toolkit`。
 
 ```bash
 git clone https://github.com/klein4861/boarddiff.git
 cd boarddiff
-pip install -e .
+python -m pip install -e .
 ```
+
+`-e .` 是开发模式，修改源码后立即生效；普通用户也可以使用
+`python -m pip install .` 做普通安装。
 
 如需 LCSC 商城信息查询，安装可选依赖：
 
 ```bash
-pip install -e ".[lcsc]"
+python -m pip install -e ".[lcsc]"
 ```
+
+安装后验证：
+
+```bash
+boarddiff --version
+boarddiff --help
+boarddiff
+```
+
+最后一条会进入交互式会话（REPL）。如果提示 `boarddiff` 不是可识别命令，
+请重新打开终端，或确认 Python 的 `Scripts` 目录已加入 `PATH`。
+
+> 目前尚未发布到 PyPI，不能直接 `pip install boarddiff`；请从 GitHub 源码安装。
 
 `boarddiff diff` 默认调用本机 `lceda-pro`（嘉立创 EDA 专业版 CLI）做合法性校验；
 未安装 `lceda-pro` 时可加 `--skip-validate` 跳过。
@@ -78,6 +94,44 @@ boarddiff diff tests/fixtures/basic tests/fixtures/basic_v2/case2 --format markd
 # 对变更范围执行 C1–C4 回归检查
 boarddiff check tests/fixtures/basic tests/fixtures/basic_v2/case2
 ```
+
+## 交互式会话（REPL）
+
+直接运行 `boarddiff` 会进入交互式会话：
+
+```text
+boarddiff
+❯ /help
+❯ /diff tests/fixtures/basic tests/fixtures/basic_v2/case2 --skip-validate
+❯ /show risks
+❯ /ai 这次改板最大的风险是什么？
+❯ /exit
+```
+
+- `/help` 会列出每条命令的用途、使用条件和示例。
+- `/show` 必须基于上一次 `/diff` 的结果。
+- `/ai` 需要先 `/diff` 并配置模型；核心 diff/check 不需要模型。
+- 没有安装 `lceda-pro` 时，`/diff` 加 `--skip-validate`。
+
+## 对比 `.epro2` 中的两个 PCB
+
+`boarddiff` 对比的是包含 `.eprj3` 的工程目录，不能直接读取单个 `.epro2`。
+如果工程里有多个 PCB，先列出并导出：
+
+```bash
+# 1. 列出工程中的 PCB（uuid、行数、走线条数、状态）
+python scripts/epro2_pcb_extract.py "<工程.epro2>" --list
+
+# 2. 按 uuid 导出两块 PCB
+python scripts/epro2_pcb_extract.py "<工程.epro2>" --uuid <uuidA> --name pcbA --out tmp_compare
+python scripts/epro2_pcb_extract.py "<工程.epro2>" --uuid <uuidB> --name pcbB --out tmp_compare
+
+# 3. 对比
+boarddiff diff tmp_compare/pcbA tmp_compare/pcbB --skip-validate
+```
+
+直接运行 `boarddiff diff "<工程.epro2>" ...` 时，CLI 也会给出上述三步提示。
+`tmp_compare/` 已加入 `.gitignore`，不会污染提交。
 
 ## 验收案例
 
@@ -166,6 +220,17 @@ boarddiff diff HEAD~1 HEAD --format markdown > expected.md
 ## 可选：AI 变更摘要
 
 在报告末尾追加一段自然语言变更说明。默认关闭，核心 diff、风险规则与检查不依赖任何模型。
+
+推荐先用交互式配置（支持 DeepSeek、OpenAI、通义千问、Kimi、GLM、
+Ollama、LM Studio 等）：
+
+```bash
+boarddiff config init
+boarddiff config show
+boarddiff config test
+```
+
+也可以在 REPL 内用 `/model` 查看或临时切换模型。若使用环境变量：
 
 ```bash
 export BOARDDIFF_AI_BASE_URL="https://api.deepseek.com/v1"

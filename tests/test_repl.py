@@ -8,6 +8,7 @@ from boarddiff.errors import BoarddiffError
 from boarddiff.repl import (
     ParsedCommand,
     ReplState,
+    _help_text,
     ask_ai,
     execute_check,
     execute_diff,
@@ -201,3 +202,14 @@ def test_ask_ai_survives_unexpected_error(monkeypatch):
     console = Console(file=output, force_terminal=False, width=100)
     ask_ai(state, "风险？", console)
     assert "模型请求失败" in output.getvalue()
+
+
+def test_help_lists_usage_conditions():
+    text = _help_text()
+    assert "使用条件" in text
+    assert ".epro2" in text
+    assert "--list" in text
+    assert "--skip-validate" in text
+    assert "lceda-pro" in text
+    assert "必须先执行过 /diff" in text
+    assert "api_key" in text

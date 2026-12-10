@@ -52,3 +52,16 @@ def test_no_color_env_is_respected(monkeypatch):
     )
     assert result.exit_code == 0
     assert "\x1b[" not in result.stdout
+
+
+def test_epro2_input_shows_actionable_hint_without_traceback(tmp_path):
+    source = tmp_path / "demo.epro2"
+    source.write_bytes(b"not a zip")
+    result = runner.invoke(
+        app,
+        ["diff", str(source), str(source), "--skip-validate"],
+    )
+    assert result.exit_code == 1
+    assert "epro2_pcb_extract.py" in result.output
+    assert "--list" in result.output
+    assert "Traceback" not in result.output

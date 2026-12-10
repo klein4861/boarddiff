@@ -58,13 +58,50 @@ def extract(source: Path, uuid: str, name: str, out_root: Path) -> tuple[int, in
     raise SystemExit(f"未找到 PCB 文档: {uuid}")
 
 
+def list_pcbs(source: Path) -> None:
+    with zipfile.ZipFile(source) as archive:
+        text = archive.read(find_epru(archive)).decode("utf-8", errors="replace")
+
+    rows = []
+    for doc in iter_docs(text):
+        payload = doc["doc"]
+        if payload.get("docType") != "PCB":
+            continue
+        lines = doc["lines"]
+        deleted = len(lines) <= 2 and any('"type":"DELETE_DOC"' in line for line in lines)
+        title = payload.get("title") or payload.get("name") or "未命名"
+        tracks = sum(1 for line in lines if '"type":"LINE"' in line)
+        status = "已删除/空" if deleted else "可对比"
+        rows.append((payload.get("uuid", ""), len(lines), tracks, title, status))
+
+    if not rows:
+        print("未找到 PCB 文档")
+        return
+
+    print("PCB 列表：")
+    for uuid, total, tracks, title, status in rows:
+        print(f"  {uuid}  {total:5d} 行  {tracks:5d} 条走线  {title}  [{status}]")
+    print()
+    print("提取示例：")
+    print(
+        "  python scripts/epro2_pcb_extract.py <epro2> "
+        "--uuid <uuid> --name pcbA --out tmp_compare"
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help=".epro2 工程文件")
-    parser.add_argument("--uuid", required=True, help="PCB 文档 uuid")
-    parser.add_argument("--name", required=True, help="输出工程目录名")
-    parser.add_argument("--out", type=Path, required=True, help="输出根目录")
+    parser.add_argument("--list", action="store_true", help="列出工程中的 PCB")
+    parser.add_argument("--uuid", help="PCB 文档 uuid")
+    parser.add_argument("--name", help="输出工程目录名")
+    parser.add_argument("--out", type=Path, help="输出根目录")
     args = parser.parse_args()
+    if args.list:
+        list_pcbs(args.source)
+        return
+    if not (args.uuid and args.name and args.out):
+        parser.error("提取时必须同时提供 --uuid、--name、--out；或使用 --list 查看 PCB")
     total, lines = extract(args.source, args.uuid, args.name, args.out)
     print(f"extracted {args.name}: {total} rows, {lines} LINE")
 

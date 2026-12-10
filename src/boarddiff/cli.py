@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import time
+from functools import wraps
 from dataclasses import asdict
 from pathlib import Path
 
@@ -43,6 +44,18 @@ def _version_callback(value: bool) -> None:
         raise typer.Exit()
 
 
+def _cli_error_handler(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        except BoarddiffError as exc:
+            typer.echo(f"错误：{exc}", err=True)
+            raise typer.Exit(1) from exc
+
+    return wrapper
+
+
 @app.callback(invoke_without_command=True)
 def main(
     ctx: typer.Context,
@@ -67,6 +80,7 @@ def repl() -> None:
 
 
 @app.command()
+@_cli_error_handler
 def diff(
     old: str,
     new: str,
@@ -167,6 +181,7 @@ def diff(
 
 
 @app.command()
+@_cli_error_handler
 def check(
     old: str,
     new: str,
