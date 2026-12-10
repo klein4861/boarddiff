@@ -6,16 +6,15 @@ from rich.console import Console
 from rich.table import Table
 
 from boarddiff.diff import DiffResult
-from boarddiff.model import Component, Project
-from boarddiff.risk import analyze
+from boarddiff.model import Component
+from boarddiff.risk import RiskFinding
 
 SCH_COORD_MM = 0.254  # 原理图坐标单位 0.01 inch，换算为 mm
 
 
 def render_terminal(
     result: DiffResult,
-    old: Project | None = None,
-    new: Project | None = None,
+    findings: list[RiskFinding] | None = None,
 ) -> str:
     buffer = StringIO()
     console = Console(file=buffer, force_terminal=False, width=120)
@@ -64,17 +63,15 @@ def render_terminal(
     console.print()
 
     console.print("## 风险提示")
-    findings = analyze(result, old, new)
-    if findings:
-        for finding in findings:
-            designators = (
-                ", ".join(finding.designators) if finding.designators else "-"
-            )
-            console.print(
-                f"  [{finding.rule}] {finding.severity}: "
-                f"{finding.message}（{designators}）"
-            )
-    else:
+    for finding in findings or []:
+        designators = (
+            ", ".join(finding.designators) if finding.designators else "-"
+        )
+        console.print(
+            f"  [{finding.rule}] {finding.severity}: "
+            f"{finding.message}（{designators}）"
+        )
+    if not findings:
         console.print("  无")
 
     return buffer.getvalue()
@@ -82,8 +79,7 @@ def render_terminal(
 
 def render_markdown(
     result: DiffResult,
-    old: Project | None = None,
-    new: Project | None = None,
+    findings: list[RiskFinding] | None = None,
 ) -> str:
     lines: list[str] = ["# 工程变更报告", ""]
 
@@ -150,17 +146,15 @@ def render_markdown(
 
     lines.append("## 风险提示")
     lines.append("")
-    findings = analyze(result, old, new)
-    if findings:
-        for finding in findings:
-            designators = (
-                ", ".join(finding.designators) if finding.designators else "-"
-            )
-            lines.append(
-                f"- **[{finding.rule}] {finding.severity}** "
-                f"{finding.message}（{designators}）"
-            )
-    else:
+    for finding in findings or []:
+        designators = (
+            ", ".join(finding.designators) if finding.designators else "-"
+        )
+        lines.append(
+            f"- **[{finding.rule}] {finding.severity}** "
+            f"{finding.message}（{designators}）"
+        )
+    if not findings:
         lines.append("- 无")
 
     return "\n".join(lines).rstrip() + "\n"

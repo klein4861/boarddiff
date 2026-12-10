@@ -8,6 +8,7 @@ from boarddiff.errors import BoarddiffError
 from boarddiff.gitref import resolve_ref
 from boarddiff.project import load_project
 from boarddiff.report import render_json, render_markdown, render_terminal
+from boarddiff.risk import analyze
 from boarddiff.validate import validate_project
 
 app = typer.Typer(name="boarddiff", help="嘉立创EDA .eprj3 工程语义 Diff 与变更审查工具")
@@ -56,11 +57,12 @@ def diff(
         raise BoarddiffError(f"无法加载新工程: {new}") from exc
 
     result = diff_projects(old_project, new_project)
+    findings = analyze(result, old_project, new_project)
 
     if format == "terminal":
-        text = render_terminal(result)
+        text = render_terminal(result, findings)
     elif format == "markdown":
-        text = render_markdown(result)
+        text = render_markdown(result, findings)
     elif format == "json":
         text = render_json(result)
     else:
