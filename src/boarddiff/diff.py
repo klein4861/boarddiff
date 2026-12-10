@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 
 from boarddiff.match import match_components
-from boarddiff.model import Component
+from boarddiff.model import Component, Net
 
 
 @dataclass
@@ -16,6 +16,13 @@ class ComponentDiff:
     added: list[Component] = field(default_factory=list)
     removed: list[Component] = field(default_factory=list)
     modified: list[Change] = field(default_factory=list)
+
+
+@dataclass
+class NetDiff:
+    added: list[str] = field(default_factory=list)
+    removed: list[str] = field(default_factory=list)
+    modified: list[dict] = field(default_factory=list)
 
 
 def diff_components(old: list[Component], new: list[Component]) -> ComponentDiff:
@@ -40,6 +47,36 @@ def diff_components(old: list[Component], new: list[Component]) -> ComponentDiff
                     )
                 )
 
+    return result
+
+
+def diff_nets(old: list[Net], new: list[Net]) -> NetDiff:
+    result = NetDiff()
+    old_nets = _net_pins(old)
+    new_nets = _net_pins(new)
+
+    result.added = sorted(new_nets.keys() - old_nets.keys())
+    result.removed = sorted(old_nets.keys() - new_nets.keys())
+
+    for name in sorted(old_nets.keys() & new_nets.keys()):
+        pins_added = new_nets[name] - old_nets[name]
+        pins_removed = old_nets[name] - new_nets[name]
+        if pins_added or pins_removed:
+            result.modified.append(
+                {
+                    "name": name,
+                    "pins_added": sorted(pins_added),
+                    "pins_removed": sorted(pins_removed),
+                }
+            )
+
+    return result
+
+
+def _net_pins(nets: list[Net]) -> dict[str, set[tuple[str, str]]]:
+    result: dict[str, set[tuple[str, str]]] = {}
+    for net in nets:
+        result.setdefault(net.name, set()).update(net.pins)
     return result
 
 
