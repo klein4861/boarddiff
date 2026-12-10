@@ -20,3 +20,10 @@ def test_unknown_type_warns_but_keeps():
     result = parse_text(line + "\n")
     assert len(result.records) == 1
     assert result.warnings == ["line 1: 未知行类型 MYSTERY，透传保留"]
+
+
+def test_dochead_is_known_type():
+    line = '{"type":"DOCHEAD","ticket":1,"id":"d1"}||{"docType":"SCH_PAGE"}|'
+    result = parse_text(line + "\n")
+    assert len(result.records) == 1
+    assert result.warnings == []

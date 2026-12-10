@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from boarddiff.check import run_checks, run_editor_check
+from boarddiff.check import _parse_drc_passed, run_checks, run_editor_check
 from boarddiff.errors import BoarddiffError
 from boarddiff.model import Component, Net, Project, Schematic
 
@@ -58,3 +58,13 @@ def test_changed_with_page_prefix_matches():
 def test_c5_editor_unavailable_raises():
     with pytest.raises(BoarddiffError, match="--with-editor"):
         run_editor_check(Path("."), lceda_pro="boarddiff-no-such-editor")
+
+
+def test_c5_parse_drc_passed():
+    assert _parse_drc_passed(True) is True
+    assert _parse_drc_passed(False) is False
+    assert _parse_drc_passed("true") is True
+    assert _parse_drc_passed("false") is False
+    assert _parse_drc_passed("0") is False
+    assert _parse_drc_passed("no") is False
+    assert _parse_drc_passed("anything else") is True

@@ -1,4 +1,5 @@
 import json
+import math
 from pathlib import Path
 
 from boarddiff.model import Component, Net, Pcb, Project, Schematic, Track, Via
@@ -45,6 +46,7 @@ def _build_schematic(name: str, records: list) -> Schematic:
             attrs = payload.get("attrs") or {}
             component.device_name = _json_uuid(attrs.get("DeviceName"))
             component.footprint = _json_uuid(attrs.get("FootprintName"))
+            component.uuid = _json_uuid(attrs.get("DeviceName"))
             if "x" in payload:
                 component.attrs["x"] = payload["x"]
             if "y" in payload:
@@ -88,8 +90,71 @@ def _build_schematic(name: str, records: list) -> Schematic:
                 net_names.add(str(net_name))
 
     schematic.nets = [Net(name=net_name) for net_name in sorted(net_names)]
+    _assign_net_pins(schematic, wire_names, wire_lines)
     schematic._lines_by_wire = wire_lines
     return schematic
+
+
+def _assign_net_pins(
+    schematic: Schematic,
+    wire_names: dict[str, str],
+    wire_lines: dict[str, list],
+) -> None:
+    components = [
+        component for component in schematic.components if component.designator.strip()
+    ]
+    net_pins: dict[str, set[tuple[str, str]]] = {}
+
+    for wire_id, lines in wire_lines.items():
+        net_name = wire_names.get(wire_id, "")
+        if not net_name:
+            continue
+        for line in lines:
+            payload = line.payload
+            points = (
+                (payload.get("startX"), payload.get("startY")),
+                (payload.get("endX"), payload.get("endY")),
+            )
+            for point in points:
+                designator = _nearest_component(point, components)
+                if designator:
+                    net_pins.setdefault(net_name, set()).add((designator, "?"))
+
+    for net in schematic.nets:
+        net.pins = sorted(net_pins.get(net.name, set()))
+
+
+def _nearest_component(
+    point: tuple[object, object],
+    components: list[Component],
+) -> str | None:
+    point_x = _as_float(point[0])
+    point_y = _as_float(point[1])
+    if point_x is None or point_y is None:
+        return None
+
+    best_designator: str | None = None
+    best_distance: float | None = None
+    for component in components:
+        component_x = _as_float(component.attrs.get("x"))
+        component_y = _as_float(component.attrs.get("y"))
+        if component_x is None or component_y is None:
+            continue
+        distance = math.hypot(component_x - point_x, component_y - point_y)
+        if distance <= 300 and (best_distance is None or distance < best_distance):
+            best_distance = distance
+            best_designator = component.designator.strip()
+    return best_designator
+
+
+def _as_float(value) -> float | None:
+    try:
+        result = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(result):
+        return None
+    return result
 
 
 def _json_uuid(value) -> str:

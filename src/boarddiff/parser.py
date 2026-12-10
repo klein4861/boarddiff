@@ -2,7 +2,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-KNOWN_TYPES = {"META", "CANVAS", "COMPONENT", "ATTR", "LINE", "WIRE", "BUS", "NET",
+KNOWN_TYPES = {"DOCHEAD", "META", "CANVAS", "COMPONENT", "ATTR", "LINE", "WIRE", "BUS", "NET",
                "NET_FLAG", "JUNCTION", "PIN", "TEXT", "ARC", "CIRCLE", "RECT",
                "POLY", "BEZIER", "BUSENTRY", "VIA", "PAD", "POUR", "FILL",
                "REGION", "LAYER", "TRACK", "PAD_NET", "FOOTPRINT_NET", "POURED"}

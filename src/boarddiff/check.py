@@ -234,7 +234,17 @@ def _invoke_sch_drc(exe: str, session: str) -> bool:
     data = _parse_envelope(proc)
     if data.get("ok") is not True:
         raise BoarddiffError(_EDITOR_CONNECT_ERROR)
-    return bool(data.get("value"))
+    return _parse_drc_passed(data.get("value"))
+
+
+def _parse_drc_passed(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        if value.strip().lower() in {"false", "0", "no"}:
+            return False
+        return True
+    return bool(value)
 
 
 def _close_session(exe: str, session: str) -> None:

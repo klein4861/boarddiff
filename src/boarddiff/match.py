@@ -31,7 +31,7 @@ def match_components(old: list[Component], new: list[Component]) -> list[Pair]:
         unmatched_old,
         unmatched_new,
         pairs,
-        key=lambda component: component.lcsc.strip(),
+        key=lambda component: component.lcsc.strip() or component.uuid.strip(),
         method="lcsc",
     )
     _match_by_position(old, new, unmatched_old, unmatched_new, pairs)

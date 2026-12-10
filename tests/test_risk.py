@@ -17,6 +17,26 @@ def test_r1_power_cap_removed():
     assert any(f.rule == "R1" and "C10" in f.designators for f in findings)
 
 
+def test_r1_no_false_positive():
+    result = DiffResult(
+        components=ComponentDiff(
+            removed=[Component(designator="U1", device_name="buffer")]
+        ),
+        nets=NetDiff(),
+        pcb=PcbDiff(),
+    )
+    assert analyze(result, Project("P"), Project("P")) == []
+
+    result = DiffResult(
+        components=ComponentDiff(
+            removed=[Component(designator="U2", device_name="capture")]
+        ),
+        nets=NetDiff(),
+        pcb=PcbDiff(),
+    )
+    assert analyze(result, Project("P"), Project("P")) == []
+
+
 def test_r2_footprint_changed():
     change = Change(
         kind="modified", designator="R1", fields={"footprint": ("R0805", "R0603")}

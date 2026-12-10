@@ -1,21 +1,13 @@
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 
 from boarddiff.diff import DiffResult
 from boarddiff.model import Component, Project
 
-CAP_KEYWORDS = (
-    "cap",
-    "capacitor",
-    "电容",
-    "µf",
-    "uf",
-    "nf",
-    "pf",
-    "tvs",
-    "fuse",
-    "保险",
-)
+_CAPACITANCE_UNIT_RE = re.compile(r"(?i)(?<![a-z])(\d*\.?\d*)?\s*(µf|uf|nf|pf)\b")
+_CAP_WORD_KEYWORDS = ("capacitor", "cap", "电容")
+_OTHER_KEYWORDS = ("tvs", "fuse", "保险")
 
 
 @dataclass
@@ -113,8 +105,33 @@ def _is_capacitor_like(component: Component) -> bool:
 
 
 def _hits_cap_keywords(text: str) -> bool:
-    lowered = (text or "").lower()
-    return any(keyword in lowered for keyword in CAP_KEYWORDS)
+    value = text or ""
+    if _CAPACITANCE_UNIT_RE.search(value):
+        return True
+    lowered = value.lower()
+    if any(_contains_word(value, keyword) for keyword in _CAP_WORD_KEYWORDS):
+        return True
+    return any(keyword in lowered for keyword in _OTHER_KEYWORDS)
+
+
+def _contains_word(text: str, keyword: str) -> bool:
+    haystack = text.lower() if keyword in ("cap", "capacitor") else text
+    needle = keyword
+    position = 0
+    while True:
+        index = haystack.find(needle, position)
+        if index == -1:
+            return False
+        before_ok = index == 0 or not _is_word_char(haystack[index - 1])
+        after = index + len(needle)
+        after_ok = after >= len(haystack) or not _is_word_char(haystack[after])
+        if before_ok and after_ok:
+            return True
+        position = index + 1
+
+
+def _is_word_char(char: str) -> bool:
+    return (char.isascii() and char.isalpha()) or "\u4e00" <= char <= "\u9fff"
 
 
 def _duplicated_designators(project: Project | None) -> list[str]:

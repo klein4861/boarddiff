@@ -22,6 +22,12 @@ def test_load_project_nets():
     assert "VCC" in nets
 
 
+def test_load_project_net_pins_approximate():
+    project = load_project(FIXTURE)
+    nets = {n.name: n for n in project.schematics["SCH_1"].nets}
+    assert set(nets["VCC"].pins) == {("R1", "?"), ("C1", "?")}
+
+
 def test_load_project_pcb_units_mm():
     project = load_project(FIXTURE)
     assert project.pcb is not None
