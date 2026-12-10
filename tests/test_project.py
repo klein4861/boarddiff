@@ -28,3 +28,12 @@ def test_load_project_pcb_units_mm():
     track = project.pcb.tracks[0]
     assert track.width_mm == pytest.approx(10 * 0.0254, abs=1e-6)  # 10 mil
     assert project.pcb.vias[0].dia_mm == pytest.approx(24 * 0.0254, abs=1e-6)
+
+
+def test_load_project_line_group_assigned_to_wire():
+    project = load_project(FIXTURE)
+    sch = project.schematics["SCH_1"]
+    lines = sch._lines_by_wire["w001"]
+    assert len(lines) == 1
+    assert lines[0].payload["lineGroup"] == "w001"
+    assert lines[0].payload["startX"] == 120

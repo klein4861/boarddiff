@@ -35,6 +35,7 @@ def _build_schematic(name: str, records: list) -> Schematic:
     schematic = Schematic(name=name)
     component_by_id: dict[str, Component] = {}
     wire_names: dict[str, str] = {}
+    wire_lines: dict[str, list] = {}
 
     for record in records:
         if record.type == "COMPONENT":
@@ -51,6 +52,10 @@ def _build_schematic(name: str, records: list) -> Schematic:
             schematic.components.append(component)
         elif record.type == "WIRE":
             wire_names[record.id] = str(record.payload.get("name", ""))
+            wire_lines.setdefault(record.id, [])
+        elif record.type == "LINE":
+            line_group = str(record.payload.get("lineGroup", ""))
+            wire_lines.setdefault(line_group, []).append(record)
 
     for record in records:
         if record.type != "ATTR":
@@ -82,6 +87,7 @@ def _build_schematic(name: str, records: list) -> Schematic:
                 net_names.add(str(net_name))
 
     schematic.nets = [Net(name=net_name) for net_name in sorted(net_names)]
+    schematic._lines_by_wire = wire_lines
     return schematic
 
 
