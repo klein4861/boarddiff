@@ -6,12 +6,17 @@ from rich.console import Console
 from rich.table import Table
 
 from boarddiff.diff import DiffResult
-from boarddiff.model import Component
+from boarddiff.model import Component, Project
+from boarddiff.risk import analyze
 
 SCH_COORD_MM = 0.254  # 原理图坐标单位 0.01 inch，换算为 mm
 
 
-def render_terminal(result: DiffResult) -> str:
+def render_terminal(
+    result: DiffResult,
+    old: Project | None = None,
+    new: Project | None = None,
+) -> str:
     buffer = StringIO()
     console = Console(file=buffer, force_terminal=False, width=120)
 
@@ -58,13 +63,28 @@ def render_terminal(result: DiffResult) -> str:
         console.print("  无")
     console.print()
 
-    console.print("## 风险提示（占位）")
-    console.print("  风险规则将在后续任务接入")
+    console.print("## 风险提示")
+    findings = analyze(result, old, new)
+    if findings:
+        for finding in findings:
+            designators = (
+                ", ".join(finding.designators) if finding.designators else "-"
+            )
+            console.print(
+                f"  [{finding.rule}] {finding.severity}: "
+                f"{finding.message}（{designators}）"
+            )
+    else:
+        console.print("  无")
 
     return buffer.getvalue()
 
 
-def render_markdown(result: DiffResult) -> str:
+def render_markdown(
+    result: DiffResult,
+    old: Project | None = None,
+    new: Project | None = None,
+) -> str:
     lines: list[str] = ["# 工程变更报告", ""]
 
     lines.append("## 文件变更")
@@ -126,6 +146,22 @@ def render_markdown(result: DiffResult) -> str:
     lines.append("## 解析警告")
     lines.append("")
     lines.extend(_bullet_list(result.parse_warnings))
+    lines.append("")
+
+    lines.append("## 风险提示")
+    lines.append("")
+    findings = analyze(result, old, new)
+    if findings:
+        for finding in findings:
+            designators = (
+                ", ".join(finding.designators) if finding.designators else "-"
+            )
+            lines.append(
+                f"- **[{finding.rule}] {finding.severity}** "
+                f"{finding.message}（{designators}）"
+            )
+    else:
+        lines.append("- 无")
 
     return "\n".join(lines).rstrip() + "\n"
 
