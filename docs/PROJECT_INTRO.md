@@ -19,6 +19,7 @@
 7. 工程接入：`projects` 自动扫描、`.epro2 --list/--full/--uuid` 提取、`.eprj2` 自动转换。
 8. PCB 元件解析：从 PCB 的 `COMPONENT + ATTR` 还原位号、器件和封装；即使只提取单块 PCB，也能检测 C7/C8 这类元件增删。
 9. 嘉立创双向互通：`boarddiff open` 支持 `.eprj3`、`.eprj2`、`.epro2`，`.eprj3` 在编辑器中保存后会同步回磁盘。
+10. 编号引用：CLI 的 `compare --old/--new` 与 REPL 的 `/diff`、`/check` 都支持直接传 `projects` 编号。
 
 ## 三、EDA 接入方案：已实现
 
@@ -28,7 +29,7 @@
 
 ## 四、交付与验证：已实现
 
-交付可运行的 Python CLI：`pip install -e .` 后使用 `boarddiff diff`、`boarddiff check`、`boarddiff open`。当前自动化测试为 **168 passed**。
+交付可运行的 Python CLI：`pip install -e .` 后使用 `boarddiff diff`、`boarddiff check`、`boarddiff open`。当前自动化测试为 **169 passed**。
 
 提供 4 个可复现验收案例（换器件、删去耦电容断网、PCB 走线/过孔改版、git 双 commit 模式），每例附运行命令与预期输出。CI 包含单元测试与案例回归两个 job，PR 工作流会自动生成变更报告评论。
 
@@ -55,7 +56,7 @@ pip install -e ".[dev,lcsc]"
 pytest tests -q
 ```
 
-预期结果：`168 passed`。
+预期结果：`169 passed`。
 
 按 README 的四个案例命令执行，实际输出与 `examples/*/expected.md` 一致；PR 流程见 `.github/workflows/`。
 

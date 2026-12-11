@@ -5,6 +5,7 @@ import pytest
 from rich.console import Console
 
 from boarddiff.errors import BoarddiffError
+from boarddiff.discovery import ProjectCandidate
 from boarddiff.repl import (
     ParsedCommand,
     ReplState,
@@ -70,6 +71,22 @@ def test_execute_diff_updates_state_and_renders_risk():
     assert state.result is not None
     assert state.findings
     assert "风险提示" in text
+    assert "R3" in text
+
+
+def test_execute_diff_accepts_project_indices(monkeypatch):
+    candidates = [
+        ProjectCandidate(1, "basic", BASE, "eprj3", True),
+        ProjectCandidate(2, "case2", CASE2, "eprj3", True),
+    ]
+    monkeypatch.setattr(
+        "boarddiff.repl.discover_projects",
+        lambda _root: candidates,
+    )
+    state = ReplState()
+    text = execute_diff(state, "1", "2", skip_validate=True)
+    assert state.old == "1"
+    assert state.new == "2"
     assert "R3" in text
 
 

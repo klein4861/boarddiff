@@ -17,6 +17,7 @@ from boarddiff.check import CheckFinding, changed_designators, run_checks, run_e
 from boarddiff.config import PRESETS, load_ai_settings, mask_key
 from boarddiff.discovery import candidate_location, discover_projects
 from boarddiff.diff import DiffResult, diff_projects
+from boarddiff.eprj2 import extract_eprj2
 from boarddiff.errors import BoarddiffError
 from boarddiff.gitref import resolve_ref
 from boarddiff.lceda import open_hint, open_project
@@ -119,6 +120,27 @@ def _display_ref(ref: str) -> str:
     return path.name if path.exists() else ref
 
 
+def _resolve_ref_arg(value: str) -> str:
+    """Allow /diff and /check to accept a projects index or a path."""
+    if not value.strip().isdigit():
+        return value
+    index = int(value)
+    candidates = discover_projects(Path.cwd())
+    candidate = next((item for item in candidates if item.index == index), None)
+    if candidate is None:
+        raise BoarddiffError(
+            f"工程编号无效：{index}（可用范围 1-{len(candidates)}）"
+        )
+    if candidate.format == "eprj3":
+        return str(candidate.path)
+    if candidate.format == "eprj2":
+        return str(extract_eprj2(candidate.path))
+    raise BoarddiffError(
+        f"{candidate.format} 不能直接 /diff；"
+        "请先运行 boarddiff extract <编号> --full 或 --uuid。"
+    )
+
+
 def _view(
     state: ReplState,
     elapsed: float | None = None,
@@ -148,8 +170,8 @@ def execute_diff(
     skip_validate: bool = False,
 ) -> str:
     started = time.perf_counter()
-    old_path = resolve_ref(old)
-    new_path = resolve_ref(new)
+    old_path = resolve_ref(_resolve_ref_arg(old))
+    new_path = resolve_ref(_resolve_ref_arg(new))
     if not skip_validate:
         problems = validate_project(old_path) + validate_project(new_path)
         if problems:
@@ -180,8 +202,8 @@ def execute_check(
     *,
     with_editor: bool = False,
 ) -> str:
-    old_path = resolve_ref(old)
-    new_path = resolve_ref(new)
+    old_path = resolve_ref(_resolve_ref_arg(old))
+    new_path = resolve_ref(_resolve_ref_arg(new))
     old_project = load_project(old_path)
     new_project = load_project(new_path)
     result = diff_projects(old_project, new_project)
@@ -358,16 +380,17 @@ def _help_text() -> str:
         "  boarddiff compare --old <编号> --new <编号>  直接按编号对比\n"
         "  boarddiff open <编号>               在嘉立创EDA 中打开工程\n"
         "  boarddiff open --path <路径>        按路径打开，支持 .eprj3/.eprj2/.epro2\n\n"
-        "/diff <旧> <新> [--bom] [--lcsc] [--skip-validate]\n"
+        "/diff <旧|编号> <新|编号> [--bom] [--lcsc] [--skip-validate]\n"
         "  用途：对比两个 .eprj3 工程。\n"
-        "  条件：旧/新必须是包含 .eprj3 的目录，或 git 引用（如 HEAD~1）。\n"
+        "  条件：旧/新可以是工程目录、projects 编号，或 git 引用。\n"
         "        .epro2 先运行 extract <编号> --full（整工程），\n"
         "        或 extract <编号> --uuid（单块 PCB）。\n"
         "        未安装 lceda-pro / easyeda-pro 时加 --skip-validate。\n"
-        "  示例：/diff tmp_compare/pcbA tmp_compare/pcbB --skip-validate\n\n"
-        "/check <旧> <新> [--with-editor]\n"
+        "  示例：/diff 2 3 或 /diff tmp_compare/pcbA tmp_compare/pcbB\n\n"
+        "/check <旧|编号> <新|编号> [--with-editor]\n"
         "  用途：对变更范围执行 C1-C4 回归检查。\n"
-        "  条件：两个工程目录或 git 引用；--with-editor 需要 lceda-pro。\n"
+        "  条件：工程目录、projects 编号或 git 引用；"
+        "--with-editor 需要 lceda-pro。\n"
         "  示例：/check tmp_compare/pcbA tmp_compare/pcbB\n\n"
         "/open <编号|路径> [--headless]\n"
         "  用途：在嘉立创EDA 中打开当前工程，继续编辑并双向同步。\n"
@@ -448,7 +471,8 @@ def _repl_rows() -> list[tuple[str, str]]:
     return [
         (
             "/diff <旧工程> <新工程>",
-            "对比两个 .eprj3 工程；可选 --bom、--lcsc、--skip-validate。",
+            "对比两个 .eprj3 工程；支持编号/路径；"
+            "可选 --bom、--lcsc、--skip-validate。",
         ),
         (
             "/open <编号|路径>",
@@ -456,7 +480,7 @@ def _repl_rows() -> list[tuple[str, str]]:
         ),
         (
             "/check <旧> <新>",
-            "变更范围回归检查；可选 --with-editor，需要 lceda-pro。",
+            "回归检查；支持编号/路径；可选 --with-editor，需要 lceda-pro。",
         ),
         (
             "/show <领域>",

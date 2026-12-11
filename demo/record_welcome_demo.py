@@ -131,18 +131,18 @@ def main() -> None:
         run_line("boarddiff extract 1 --list", wait=4)
         run_line(
             "boarddiff extract 1 --uuid c910f0828196201c --name "
-            "stopwatch_orig --out tmp_compare --force",
+            "pcbA --out tmp_compare --force",
             wait=2.5,
         )
         run_line(
             "boarddiff extract 1 --uuid 1d2468fa027b4c18 --name "
-            "stopwatch_mod --out tmp_compare --force",
+            "pcbB --out tmp_compare --force",
             wait=2.5,
         )
         run_line("clear", wait=0.8)
         run_line("boarddiff", wait=4)
         run_line(
-            "/diff tmp_compare\\stopwatch_orig tmp_compare\\stopwatch_mod",
+            "/diff 2 3",
             wait=10,
         )
         run_line("/show pcb", wait=5)

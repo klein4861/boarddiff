@@ -107,6 +107,7 @@ boarddiff check tests/fixtures/basic tests/fixtures/basic_v2/case2
 ```text
 boarddiff
 ❯ /help
+❯ /diff 2 3
 ❯ /diff tests/fixtures/basic tests/fixtures/basic_v2/case2 --skip-validate
 ❯ /show risks
 ❯ /ai 这次改板最大的风险是什么？
@@ -114,6 +115,7 @@ boarddiff
 ```
 
 - `/help` 会列出每条命令的用途、使用条件和示例。
+- `/diff 2 3`、`/check 2 3` 中的编号来自 `boarddiff projects`，也可以直接传路径。
 - `/show` 必须基于上一次 `/diff` 的结果。
 - `/ai` 需要先 `/diff` 并配置模型；核心 diff/check 不需要模型。
 - 没有安装 `lceda-pro` 时，`/diff` 加 `--skip-validate`。
