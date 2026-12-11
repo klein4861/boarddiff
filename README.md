@@ -9,6 +9,8 @@
 
 ![boarddiff 终端演示](docs/assets/demo.png)
 
+[项目介绍](docs/PROJECT_INTRO.md) · [完整演示视频](demo/boarddiff_demo.mp4)
+
 ## 30 秒上手
 
 ```bash
@@ -99,6 +101,9 @@ boarddiff check tests/fixtures/basic tests/fixtures/basic_v2/case2
 
 直接运行 `boarddiff` 会进入交互式会话：
 
+启动页会自动扫描当前目录中的工程，并逐行列出 `boarddiff projects`、
+`boarddiff extract`、`boarddiff compare` 等选择命令。
+
 ```text
 boarddiff
 ❯ /help
@@ -113,24 +118,92 @@ boarddiff
 - `/ai` 需要先 `/diff` 并配置模型；核心 diff/check 不需要模型。
 - 没有安装 `lceda-pro` 时，`/diff` 加 `--skip-validate`。
 
+## 用编号选择本地工程
+
+不需要反复输入路径，可以直接扫描当前目录：
+
+```bash
+# 列出当前目录（最多向下 4 层）中的 .eprj3 / .eprj2 / .epro2
+boarddiff projects
+
+# 读取/导出指定编号的工程；.eprj2 会自动转换
+boarddiff extract 3
+
+# 查看 .epro2 包里的 PCB 和 uuid
+boarddiff extract 3 --list
+
+# 按 uuid 导出 .epro2 中的 PCB
+boarddiff extract 3 --uuid <uuid> --name pcbA --out tmp_compare
+
+# 提取整个 .epro2（原理图 + PCB + 面板）
+boarddiff extract 3 --full --out tmp_compare
+
+# --name 可省略，会自动分配 pcbA / pcbB ...
+boarddiff extract 3 --uuid <uuid> --out tmp_compare
+
+# 同名目录已存在且来源不同时，明确覆盖
+boarddiff extract 3 --uuid <uuid> --name pcbA --out tmp_compare --force
+
+# 直接从一个 .eprj2 文件提取 .eprj3
+boarddiff extract-eprj2 "D:\path\to\Demo.eprj2" --out tmp_compare/demo
+
+# 在嘉立创 EDA 中打开工程（编号或路径均可）
+boarddiff open 3
+boarddiff open "tmp_compare\pcbA"
+
+# 交互选择旧/新工程
+boarddiff compare --pick
+
+# 或直接用编号
+boarddiff compare --old 1 --new 2 --skip-validate
+
+# 继续生成 Markdown 报告
+boarddiff compare --old 1 --new 2 --format markdown --output report.md
+```
+
+- `boarddiff projects` 会给每个工程分配编号。
+- `boarddiff extract <编号>` 会读取指定工程；`.eprj2` 会转换成
+  `.eprj3`，`.eprj3` 会直接显示工程目录。
+- `boarddiff extract-eprj2 <文件>` 可以直接从 `.eprj2` 提取 `.eprj3`，
+  不需要先扫描编号。
+- `.eprj2` 是 SQLite 单文件工程；旧格式会直接转换，新版加密格式会自动调用
+  嘉立创客户端导出 `.epro2` 后再转换到 `~/.boarddiff/eprj2-cache/`。
+- `.epro2` 用 `boarddiff extract <编号> --list` 查看 PCB 和 uuid，再用
+  `--uuid ... --out ...` 导出单块 PCB；用 `--full` 提取整个工程。
+- `boarddiff open <编号>` 或 `boarddiff open "<路径>"` 会直接打开嘉立创 EDA；
+  `.eprj3` 在编辑器中保存后会自动同步回磁盘。
+- 导出的工程会写入 `boarddiff.json`，记录来源文件、来源 uuid 和提取时间；
+  `boarddiff projects` 的“来源 / 位置”列会显示这些信息。
+- 同来源重复提取会复用已有目录；来源不同且名称冲突时会提示换名或加
+  `--force`，不会静默覆盖。
+- `compare` 复用 `diff` 的全部选项：`--bom`、`--lcsc`、`--verbose`、
+  `--no-color`、`--output` 等。
+
 ## 对比 `.epro2` 中的两个 PCB
 
 `boarddiff` 对比的是包含 `.eprj3` 的工程目录，不能直接读取单个 `.epro2`。
 如果工程里有多个 PCB，先列出并导出：
 
 ```bash
-# 1. 列出工程中的 PCB（uuid、行数、走线条数、状态）
-python scripts/epro2_pcb_extract.py "<工程.epro2>" --list
+# 1. 扫描工程，记下 .epro2 的编号（示例为 1）
+boarddiff projects
 
-# 2. 按 uuid 导出两块 PCB
-python scripts/epro2_pcb_extract.py "<工程.epro2>" --uuid <uuidA> --name pcbA --out tmp_compare
-python scripts/epro2_pcb_extract.py "<工程.epro2>" --uuid <uuidB> --name pcbB --out tmp_compare
+# 2. 列出工程中的 PCB（uuid、行数、走线条数、状态）
+boarddiff extract 1 --list
 
-# 3. 对比
-boarddiff diff tmp_compare/pcbA tmp_compare/pcbB --skip-validate
+# 3. 按 uuid 导出两块 PCB
+boarddiff extract 1 --uuid <uuidA> --name pcbA --out tmp_compare
+boarddiff extract 1 --uuid <uuidB> --name pcbB --out tmp_compare
+
+# 4. 对比
+boarddiff diff tmp_compare/pcbA tmp_compare/pcbB
+
+# 如需完整工程（原理图 + PCB + 面板）
+boarddiff extract 1 --full --out tmp_compare
 ```
 
-直接运行 `boarddiff diff "<工程.epro2>" ...` 时，CLI 也会给出上述三步提示。
+直接运行 `boarddiff diff "<工程.epro2>" ...` 时，CLI 也会给出提取提示。
+未安装 `lceda-pro` / `easyeda-pro` 时，对比命令追加 `--skip-validate`。
 `tmp_compare/` 已加入 `.gitignore`，不会污染提交。
 
 ## 验收案例

@@ -9,3 +9,10 @@ scripts/obs_record.py
 
 tmp_compare/
 .boarddiff.json
+
+demo/frames*/
+demo/workspace*/
+demo/previous_tmp_compare_*/
+demo/demo_done.txt
+demo/input_ok.txt
+demo/__pycache__/
