@@ -300,7 +300,7 @@ def test_welcome_lists_scan_results_and_commands():
     assert "boarddiff extract-eprj2" in text
     assert "extract <编号> --list" in text
     assert "推荐流程" in text
-    assert "┌" in text
+    assert "作用 / 使用条件" in text
     assert "扫描并列出当前目录工程" in text
     assert "/diff <旧工程> <新工程>" in text
     assert "对比两个 .eprj3 工程" in text
