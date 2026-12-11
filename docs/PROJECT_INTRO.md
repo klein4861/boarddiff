@@ -27,6 +27,24 @@
 
 输入支持“两个工程目录”和“两个 git commit”两种模式。对于新版加密 `.eprj2`，不直接破解数据库，而是调用嘉立创客户端导出 `.epro2`，再按官方 `.eprj3` 目录布局转换，保证互通性。
 
+### 兼容性矩阵
+
+兼容性按“已实测 / 已支持 / 限制”分开说明，避免把“代码里存在路径”误写成“所有环境都验证过”。
+
+| 对象 | 支持方式 | 状态 |
+| --- | --- | --- |
+| `.eprj3` 目录 | 直接 `diff` / `check` / `open`；读取官方 `sch/<原理图>/<图页>.esch2`、`pcb/*.epcb2` 布局 | 本机实测 |
+| `.epro2` 归档 | `projects` 扫描；`--list` 查看 PCB；`--uuid` 提取单板；`--full` 提取整工程；`open` 直接打开 | 本机实测 |
+| 旧式 `.eprj2` / SQLite 文档表 | 直接解压 `dataStr` 并生成 `.eprj3` | 自动化测试覆盖 |
+| 新版加密 `.eprj2` | 调用嘉立创客户端导出 `.epro2`，再转换为 `.eprj3` | 真实官方示例实测 |
+| `lceda-pro` | PATH / 默认安装路径 / `LCEDA_PRO`；可选自动启动服务 | 本机 4.1.128 实测 |
+| `easyeda-pro` | 与 `lceda-pro` 相同的桥接入口 | 代码支持，未在本机实测 |
+| CRLF / LF 行尾 | 校验器兼容读取；boarddiff 写出统一使用 LF | 已验证 |
+| Git 引用 | `HEAD~1`、commit、branch 作为 diff 输入 | 案例与 CI 覆盖 |
+| Python | Python 3.10+ | 项目声明与 CI 覆盖 |
+
+明确不包含：`.eprj` V2、`.elib` 库工程的自动扫描；Linux/macOS 客户端桥接；没有安装嘉立创桌面客户端时的加密 `.eprj2` 转换。
+
 ## 四、交付与验证：已实现
 
 交付可运行的 Python CLI：`pip install -e .` 后使用 `boarddiff diff`、`boarddiff check`、`boarddiff open`。当前自动化测试为 **169 passed**。
