@@ -15,10 +15,13 @@ def load_project(path: str | Path) -> Project:
 
     sch_dir = root / "sch"
     if sch_dir.exists():
-        for sch_file in sorted(sch_dir.glob("*.esch2")):
+        for sch_file in sorted(sch_dir.rglob("*.esch2")):
             result = parse_file(sch_file)
             project.parse_warnings += result.warnings
-            project.schematics[sch_file.stem] = _build_schematic(sch_file.stem, result.records)
+            name = sch_file.stem
+            if name in project.schematics:
+                name = f"{sch_file.parent.name}:{name}"
+            project.schematics[name] = _build_schematic(name, result.records)
 
     pcb_dir = root / "pcb"
     if pcb_dir.exists():
@@ -182,6 +185,7 @@ def _first_float(payload: dict, *keys: str) -> float:
 
 
 def _fill_pcb(pcb: Pcb, records: list) -> None:
+    pcb.components.extend(_pcb_components(records))
     for record in records:
         payload = record.payload
         if record.type == "LINE":
@@ -202,3 +206,38 @@ def _fill_pcb(pcb: Pcb, records: list) -> None:
                 dia_mm=_first_float(payload, "diameter", "viaDiameter") * MM_PER_MIL,
                 hole_mm=_first_float(payload, "holeDiameter") * MM_PER_MIL,
             ))
+
+
+def _pcb_components(records: list) -> list[Component]:
+    attributes: dict[str, dict[str, object]] = {}
+    for record in records:
+        if record.type != "ATTR":
+            continue
+        parent_id = str(record.payload.get("parentId", ""))
+        key = record.payload.get("key")
+        if parent_id and key:
+            attributes.setdefault(parent_id, {})[str(key)] = record.payload.get(
+                "value"
+            )
+
+    components: list[Component] = []
+    for record in records:
+        if record.type != "COMPONENT":
+            continue
+        payload = record.payload
+        attrs = attributes.get(record.id, {})
+        component = Component(
+            designator=str(attrs.get("Designator") or ""),
+            lcsc=str(attrs.get("LCSC") or ""),
+            device_name=str(attrs.get("Device") or attrs.get("DeviceName") or ""),
+            footprint=str(attrs.get("Footprint") or ""),
+            page="PCB",
+            attrs=dict(attrs),
+            uuid=str(attrs.get("Unique ID") or record.id),
+        )
+        if "x" in payload:
+            component.attrs["x"] = payload["x"]
+        if "y" in payload:
+            component.attrs["y"] = payload["y"]
+        components.append(component)
+    return components

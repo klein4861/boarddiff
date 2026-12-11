@@ -4,6 +4,8 @@ import subprocess
 from pathlib import Path
 
 from boarddiff.errors import BoarddiffError
+from boarddiff.lceda import find_lceda_pro
+from boarddiff.provenance import read_provenance
 
 _SUPPORTED_SUFFIXES = {".esch2", ".epcb2"}
 _SEVERITY_ZH = {"error": "错误", "warning": "警告", "info": "信息"}
@@ -17,14 +19,19 @@ def validate_project(path: Path, lceda_pro: str = "lceda-pro") -> list[str]:
             "format.validate 不支持顶层 .eprj3 文件，请传入工程目录，或直接校验 .esch2/.epcb2 文件"
         )
 
-    exe = shutil.which(lceda_pro)
+    exe = find_lceda_pro() if lceda_pro == "lceda-pro" else shutil.which(lceda_pro)
     if exe is None:
-        raise BoarddiffError("未找到 lceda-pro，请安装嘉立创EDA专业版")
+        raise BoarddiffError(
+            "未找到 lceda-pro / easyeda-pro，请安装嘉立创EDA专业版"
+        )
+
+    provenance = read_provenance(root)
+    legacy_source = provenance.get("source_format") in {"epro2", "eprj2"}
 
     files = _collect_files(root)
     problems: list[str] = []
     for file in files:
-        problems.extend(_validate_file(file, exe))
+        problems.extend(_validate_file(file, exe, legacy_source=legacy_source))
     return problems
 
 
@@ -40,9 +47,12 @@ def _collect_files(root: Path) -> list[Path]:
     return files
 
 
-def _validate_file(file: Path, exe: str) -> list[str]:
+def _validate_file(file: Path, exe: str, *, legacy_source: bool = False) -> list[str]:
+    command = [exe, "format", "validate", str(file)]
+    if legacy_source:
+        command.extend(["--lenient", "true"])
     proc = subprocess.run(
-        [exe, "format", "validate", str(file)],
+        command,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -62,10 +72,12 @@ def _validate_file(file: Path, exe: str) -> list[str]:
         return []
 
     raw_problems = value.get("problems", [])
+    ignored_codes = {"REF_DANGLING", "LINE_GROUP_DANGLING"} if legacy_source else set()
     return [
         _format_problem(file, item)
         for item in raw_problems
         if item.get("severity") == "error"
+        and item.get("code") not in ignored_codes
     ]
 
 

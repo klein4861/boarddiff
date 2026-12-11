@@ -69,3 +69,34 @@ def test_load_project_accepts_real_via_fields(tmp_path):
     assert via.y < 0
     assert via.dia_mm > 0
     assert via.hole_mm > 0
+
+
+def test_load_project_reads_pcb_components(tmp_path):
+    root = tmp_path / "PcbComponents"
+    root.mkdir()
+    (root / "PcbComponents.eprj3").write_text("{}", encoding="utf-8")
+    pcb_dir = root / "pcb"
+    pcb_dir.mkdir()
+    (pcb_dir / "PCB.epcb2").write_text(
+        "\n".join(
+            [
+                '{"type":"COMPONENT","ticket":1,"id":"c1"}||'
+                '{"x":100,"y":200,"angle":0}|',
+                '{"type":"ATTR","ticket":2,"id":"a1"}||'
+                '{"parentId":"c1","key":"Designator","value":"C7"}|',
+                '{"type":"ATTR","ticket":3,"id":"a2"}||'
+                '{"parentId":"c1","key":"Device","value":"dev1"}|',
+                '{"type":"ATTR","ticket":4,"id":"a3"}||'
+                '{"parentId":"c1","key":"Footprint","value":"fp1"}|',
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    project = load_project(root)
+    component = project.pcb.components[0]
+    assert component.designator == "C7"
+    assert component.device_name == "dev1"
+    assert component.footprint == "fp1"
+    assert component.attrs["x"] == 100

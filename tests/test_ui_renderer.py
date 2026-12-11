@@ -152,8 +152,17 @@ def test_render_report_verbose_expands_overflow():
 def test_render_summary_is_short():
     text = render_summary(_view(), color=False, width=100)
     assert "工程变更审查" in text
+    assert "变更汇总" in text
     assert "风险提示" in text
     assert "sch/SCH_2.esch2" not in text
+
+
+def test_render_report_has_aligned_summary_table():
+    text = render_report(_view(), color=False, width=100)
+    assert "变更汇总" in text
+    assert "领域" in text and "新增" in text and "删除" in text and "修改" in text
+    assert "文件" in text and "元件" in text and "网络" in text and "PCB" in text
+    assert "HIGH" in text
 
 
 def test_render_domain_returns_requested_domain():

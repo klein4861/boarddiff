@@ -12,6 +12,7 @@ from boarddiff.repl import (
     ask_ai,
     execute_check,
     execute_diff,
+    execute_open,
     handle_model,
     parse_command,
     run_repl,
@@ -207,9 +208,94 @@ def test_ask_ai_survives_unexpected_error(monkeypatch):
 def test_help_lists_usage_conditions():
     text = _help_text()
     assert "使用条件" in text
+    assert "boarddiff projects" in text
+    assert "boarddiff extract" in text
+    assert "boarddiff extract-eprj2" in text
+    assert "扫描并列出当前目录工程" in text
+    assert "从 .eprj2 提取 .eprj3" in text
     assert ".epro2" in text
     assert "--list" in text
     assert "--skip-validate" in text
     assert "lceda-pro" in text
     assert "必须先执行过 /diff" in text
     assert "api_key" in text
+
+
+def test_help_orders_epro2_workflow():
+    text = _help_text()
+    positions = [
+        text.index("boarddiff projects"),
+        text.index("extract <编号> --list"),
+        text.index("--uuid <uuid>"),
+        text.index("extract <编号> --full"),
+        text.index("boarddiff compare --pick"),
+        text.index("boarddiff open <编号>"),
+    ]
+    assert positions == sorted(positions)
+
+
+def test_execute_open_uses_selected_candidate(monkeypatch, tmp_path):
+    project = tmp_path / "pcbA"
+    project.mkdir()
+    (project / "pcbA.eprj3").write_text("{}", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        "boarddiff.repl.discover_projects",
+        lambda _root: [
+            type(
+                "Candidate",
+                (),
+                {
+                    "index": 1,
+                    "path": project,
+                },
+            )()
+        ],
+    )
+    seen = {}
+
+    def fake_open(path, *, headless=False):
+        seen["path"] = Path(path)
+        return {
+            "sessionId": "s1",
+            "path": str(project / "pcbA.eprj3"),
+            "headless": headless,
+        }
+
+    monkeypatch.setattr("boarddiff.repl.open_project", fake_open)
+    text = execute_open("1")
+
+    assert seen["path"] == project
+    assert "已在嘉立创EDA 打开" in text
+
+
+def test_welcome_lists_scan_results_and_commands():
+    output = StringIO()
+    console = Console(file=output, force_terminal=False, width=120)
+    lines = iter(["/exit"])
+    code = run_repl(console=console, prompt_func=lambda _: next(lines))
+    text = output.getvalue()
+    assert code == 0
+    assert "当前目录发现" in text
+    assert "当前模式：REPL" in text
+    assert "boarddiff projects" in text
+    assert "boarddiff extract" in text
+    assert "boarddiff extract-eprj2" in text
+    assert "extract <编号> --list" in text
+    assert "推荐流程" in text
+    assert "┌" in text
+    assert "扫描并列出当前目录工程" in text
+    assert "/diff <旧工程> <新工程>" in text
+    assert "对比两个 .eprj3 工程" in text
+    assert "REPL 里请用 / 开头" in text
+
+
+def test_repl_explains_cli_command_typo():
+    output = StringIO()
+    console = Console(file=output, force_terminal=False, width=120)
+    lines = iter(["boarddiff extract <1>", "/exit"])
+    code = run_repl(console=console, prompt_func=lambda _: next(lines))
+    text = output.getvalue()
+    assert code == 0
+    assert "系统终端命令" in text
+    assert "boarddiff extract 1" in text

@@ -95,6 +95,19 @@ def _collect_components(project: Project) -> list[Component]:
             if component.designator.strip() in duplicated:
                 clone.designator = f"{page}:{component.designator}"
             components.append(clone)
+    if not components and project.pcb is not None:
+        for component in project.pcb.components:
+            components.append(
+                Component(
+                    designator=component.designator,
+                    lcsc=component.lcsc,
+                    device_name=component.device_name,
+                    footprint=component.footprint,
+                    page="PCB",
+                    attrs=dict(component.attrs),
+                    uuid=component.uuid,
+                )
+            )
     return components
 
 

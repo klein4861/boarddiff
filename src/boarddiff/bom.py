@@ -19,6 +19,17 @@ def build_bom(project: Project) -> dict[str, dict]:
                 "footprint": component.footprint,
                 "page": page,
             }
+    if not bom and project.pcb is not None:
+        for component in project.pcb.components:
+            designator = component.designator.strip()
+            if not designator:
+                continue
+            bom[designator] = {
+                "lcsc": component.lcsc,
+                "device_name": component.device_name,
+                "footprint": component.footprint,
+                "page": "PCB",
+            }
     return bom
 
 

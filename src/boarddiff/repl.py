@@ -5,15 +5,21 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from rich import box
 from rich.console import Console
+from rich.padding import Padding
+from rich.table import Table
+from rich.text import Text
 
 from boarddiff.ai import AiConfig, build_prompt, chat_reply, test_connection
 from boarddiff.bom import build_bom, diff_bom
 from boarddiff.check import CheckFinding, changed_designators, run_checks, run_editor_check
 from boarddiff.config import PRESETS, load_ai_settings, mask_key
+from boarddiff.discovery import candidate_location, discover_projects
 from boarddiff.diff import DiffResult, diff_projects
 from boarddiff.errors import BoarddiffError
 from boarddiff.gitref import resolve_ref
+from boarddiff.lceda import open_hint, open_project
 from boarddiff.lcsc import PartInfo, collect_parts
 from boarddiff.project import load_project
 from boarddiff.risk import RiskFinding, analyze
@@ -30,6 +36,7 @@ LCSC_CACHE_DIR = Path.home() / ".boarddiff" / "lcsc-cache"
 KNOWN_COMMANDS = {
     "diff",
     "check",
+    "open",
     "show",
     "ai",
     "model",
@@ -45,6 +52,7 @@ KNOWN_OPTIONS = {
     "--skip-validate",
     "--with-editor",
     "--verbose",
+    "--headless",
 }
 
 
@@ -184,6 +192,24 @@ def execute_check(
     return render_check(findings, color=True)
 
 
+def execute_open(value: str, *, headless: bool = False) -> str:
+    candidates = discover_projects(Path.cwd())
+    if value.isdigit():
+        index = int(value)
+        candidate = next(
+            (item for item in candidates if item.index == index),
+            None,
+        )
+        if candidate is None:
+            raise BoarddiffError(
+                f"工程编号无效：{index}（可用范围 1-{len(candidates)}）"
+            )
+        target = candidate.path
+    else:
+        target = Path(value)
+    return open_hint(open_project(target, headless=headless))
+
+
 def show_domain(state: ReplState, domain: str) -> str:
     if state.result is None:
         raise BoarddiffError("请先执行 /diff <旧工程> <新工程>。")
@@ -295,17 +321,58 @@ def ask_ai(state: ReplState, question: str, console: Console) -> None:
 
 def _help_text() -> str:
     return (
-        "常用命令（Commands）与使用条件\n\n"
+        "使用流程（按顺序执行）\n\n"
+        "① 扫描工程\n"
+        "  boarddiff projects\n"
+        "  条件：在包含工程文件的目录运行。\n\n"
+        "② 读取 / 提取工程\n"
+        "  boarddiff extract <编号>\n"
+        "    .eprj3：显示工程目录；.eprj2：自动转 .eprj3。\n"
+        "  boarddiff extract <编号> --list\n"
+        "    .epro2 专用：先列出 PCB、uuid、走线数和状态。\n"
+        "  boarddiff extract <编号> --uuid <uuid> --name <名称> --out tmp_compare\n"
+        "    .epro2 专用：提取指定 PCB，生成可打开的 .eprj3。\n"
+        "  boarddiff extract <编号> --full\n"
+        "    .epro2 专用：提取整工程（原理图 + PCB + 面板）。\n"
+        "  boarddiff extract-eprj2 <文件>\n"
+        "    从 .eprj2 提取 .eprj3；适合已知文件路径时直接使用。\n\n"
+        "③ 选择并对比\n"
+        "  boarddiff compare --pick\n"
+        "    交互选择两个工程并对比。\n"
+        "  boarddiff compare --old <编号> --new <编号>\n"
+        "    已知编号时直接对比。\n\n"
+        "④ 回到嘉立创EDA\n"
+        "  boarddiff open <编号>\n"
+        "    用嘉立创EDA 打开工程，继续编辑；保存后磁盘文件自动更新。\n"
+        "  boarddiff open --path <工程文件或目录> [--headless]\n"
+        "    直接指定路径；--headless 表示后台打开。\n\n"
+        "⑤ 可选：AI 问答\n"
+        "  先 /diff，再 /model 配置模型，最后 /ai <问题>。\n\n"
+        "命令与使用条件\n\n"
+        "CLI 工程选择（在系统终端执行）：\n"
+        "  boarddiff projects                  扫描并列出当前目录工程\n"
+        "  boarddiff extract <编号>            读取工程（.eprj2 自动转 .eprj3）\n"
+        "  boarddiff extract <编号> --list     查看 .epro2 中的 PCB 和 uuid\n"
+        "  boarddiff extract-eprj2 <文件>      从 .eprj2 提取 .eprj3\n"
+        "  boarddiff compare --pick            交互选择两个工程并对比\n"
+        "  boarddiff compare --old <编号> --new <编号>  直接按编号对比\n"
+        "  boarddiff open <编号>               在嘉立创EDA 中打开工程\n"
+        "  boarddiff open --path <路径>        按路径打开，支持 .eprj3/.eprj2/.epro2\n\n"
         "/diff <旧> <新> [--bom] [--lcsc] [--skip-validate]\n"
         "  用途：对比两个 .eprj3 工程。\n"
         "  条件：旧/新必须是包含 .eprj3 的目录，或 git 引用（如 HEAD~1）。\n"
-        "        .epro2 不能直接传；先运行 scripts/epro2_pcb_extract.py ... --list\n"
-        "        查看 PCB，再按提示提取。未安装 lceda-pro 时加 --skip-validate。\n"
+        "        .epro2 先运行 extract <编号> --full（整工程），\n"
+        "        或 extract <编号> --uuid（单块 PCB）。\n"
+        "        未安装 lceda-pro / easyeda-pro 时加 --skip-validate。\n"
         "  示例：/diff tmp_compare/pcbA tmp_compare/pcbB --skip-validate\n\n"
         "/check <旧> <新> [--with-editor]\n"
         "  用途：对变更范围执行 C1-C4 回归检查。\n"
         "  条件：两个工程目录或 git 引用；--with-editor 需要 lceda-pro。\n"
         "  示例：/check tmp_compare/pcbA tmp_compare/pcbB\n\n"
+        "/open <编号|路径> [--headless]\n"
+        "  用途：在嘉立创EDA 中打开当前工程，继续编辑并双向同步。\n"
+        "  条件：已安装嘉立创EDA专业版；编号来自 boarddiff projects。\n"
+        "  示例：/open 4 或 /open tmp_compare/pcbB\n\n"
         "/show [files|components|nets|pcb|risks|warnings|all]\n"
         "  用途：查看上一次 /diff 的结果；all 展开全部条目。\n"
         "  条件：必须先执行过 /diff。\n"
@@ -326,15 +393,206 @@ def _help_text() -> str:
     )
 
 
+def _flow_rows() -> list[tuple[str, str, str]]:
+    return [
+        ("①", "boarddiff projects", "扫描并列出当前目录工程；所有流程的起点。"),
+        (
+            "②",
+            "boarddiff extract <编号> --list",
+            "仅 .epro2：列出 PCB、uuid、走线数和状态。",
+        ),
+        (
+            "②",
+            "boarddiff extract <编号> --uuid <uuid>",
+            "仅 .epro2：提取指定 PCB；--name/--out 可省略。",
+        ),
+        (
+            "②",
+            "boarddiff extract <编号> --full",
+            "仅 .epro2：整工程提取（原理图 + PCB + 面板）。",
+        ),
+        (
+            "②",
+            "boarddiff extract <编号>",
+            "读取 .eprj3；.eprj2 会自动转换为 .eprj3。",
+        ),
+        (
+            "②",
+            "boarddiff extract-eprj2 <文件>",
+            "已知 .eprj2 路径时直接转换。",
+        ),
+        (
+            "③",
+            "boarddiff compare --pick",
+            "交互选择两个工程并对比；需先完成提取。",
+        ),
+        (
+            "③",
+            "boarddiff compare --old <编号> --new <编号>",
+            "已知编号时直接对比。",
+        ),
+        (
+            "④",
+            "boarddiff open <编号>",
+            "在嘉立创EDA 打开；保存后 .eprj3 自动同步。",
+        ),
+        (
+            "④",
+            "boarddiff open --path <路径>",
+            "按路径打开；支持 .eprj3/.eprj2/.epro2。",
+        ),
+    ]
+
+
+def _repl_rows() -> list[tuple[str, str]]:
+    return [
+        (
+            "/diff <旧工程> <新工程>",
+            "对比两个 .eprj3 工程；可选 --bom、--lcsc、--skip-validate。",
+        ),
+        (
+            "/open <编号|路径>",
+            "在嘉立创EDA 打开并双向编辑；可选 --headless。",
+        ),
+        (
+            "/check <旧> <新>",
+            "变更范围回归检查；可选 --with-editor，需要 lceda-pro。",
+        ),
+        (
+            "/show <领域>",
+            "查看上次结果；领域=files/components/nets/pcb/"
+            "risks/warnings/all，需先 /diff。",
+        ),
+        (
+            "/ai <问题>",
+            "基于上次结果提问；需先 /diff 并配置模型。",
+        ),
+        (
+            "/model [use <预设> | set <键> <值> | test]",
+            "查看或切换模型；set 不接受 api_key。",
+        ),
+        ("/status", "查看目录、工程、模型状态；无前置条件。"),
+        ("/help", "显示本帮助；无前置条件。"),
+        ("/clear", "清屏并保留会话结果；无前置条件。"),
+        ("/exit", "退出 REPL；无前置条件。"),
+    ]
+
+
+def _command_table(
+    rows: list[tuple[str, ...]],
+    headers: tuple[str, ...],
+    *,
+    boxed: bool = True,
+) -> Table:
+    table = Table(
+        box=box.ROUNDED if boxed else box.SIMPLE_HEAD,
+        show_header=True,
+        header_style="bold",
+        padding=(0, 1),
+        expand=False,
+    )
+    for index, header in enumerate(headers):
+        table.add_column(
+            header,
+            justify="center" if index == 0 else "left",
+            overflow="fold",
+        )
+    for row in rows:
+        table.add_row(*[Text(cell) for cell in row])
+    return table
+
+
+def _print_help(console: Console) -> None:
+    console.print(Text("常用命令（Commands）与使用条件", style="bold"))
+    console.print(Text("使用流程：按 ① → ② → ③ → ④ 的顺序执行。"))
+    console.print(
+        _command_table(_flow_rows(), ("步骤", "命令", "作用 / 使用条件"))
+    )
+    console.print()
+    console.print(Text("REPL 命令", style="bold"))
+    console.print(_command_table(_repl_rows(), ("命令", "作用 / 使用条件")))
+    console.print()
+    console.print("自由文本：等同 /ai，需要先执行 /diff 且已配置模型。")
+
+
 def _print_welcome(console: Console, state: ReplState) -> None:
     console.print("[bold #D97757]✻ boarddiff[/bold #D97757]")
     console.print("  嘉立创 EDA 工程变更审查工具")
+    console.print("  当前模式：REPL（/help 查看命令，/exit 返回系统终端）")
     console.print(f"  当前目录：{Path.cwd()}", markup=False)
     if state.ai is None:
         console.print("  AI（人工智能）问答：未配置（核心功能可用） · 输入 /model 配置")
     else:
         console.print(f"  AI（人工智能）问答：{state.ai_source}")
-    console.print("  输入 /diff <旧工程> <新工程> 开始，/help 查看全部命令")
+    candidates = discover_projects(Path.cwd())
+    if candidates:
+        console.print(Text(f"  当前目录发现 {len(candidates)} 个工程：", style="bold"))
+        table = Table.grid(padding=(0, 1))
+        table.add_column(justify="right", no_wrap=True)
+        table.add_column(no_wrap=True)
+        table.add_column(no_wrap=True)
+        table.add_column(no_wrap=True)
+        table.add_column(overflow="fold")
+        table.add_row(
+            Text("编号", style="bold"),
+            Text("工程", style="bold"),
+            Text("格式", style="bold"),
+            Text("状态", style="bold"),
+            Text("来源 / 位置", style="bold"),
+        )
+        for item in candidates[:8]:
+            if item.format == "eprj2":
+                status = "可对比（自动转）"
+            elif item.supported:
+                status = "可对比"
+            else:
+                status = "需先提取 PCB"
+            location = candidate_location(item)
+            origin = f"{item.source}\n{location}" if item.source else location
+            table.add_row(
+                Text(str(item.index)),
+                Text(item.label),
+                Text(item.format),
+                Text(status),
+                Text(origin),
+            )
+        console.print(Padding(table, (0, 0, 0, 2)))
+        if len(candidates) > 8:
+            console.print(
+                f"    ……另有 {len(candidates) - 8} 个，运行 boarddiff projects 查看"
+            )
+    else:
+        console.print("  当前目录未发现 .eprj3 / .eprj2 / .epro2 工程")
+
+    console.print(Text("  推荐流程（按 ① → ② → ③ → ④ 执行）：", style="bold"))
+    console.print(
+        Padding(
+            _command_table(
+                _flow_rows(),
+                ("步骤", "命令（在系统终端运行）", "作用 / 使用条件"),
+            ),
+            (0, 0, 0, 2),
+        )
+    )
+
+    console.print(Text("  REPL 常用命令：", style="bold"))
+    console.print(
+        Padding(
+            _command_table(
+                _repl_rows()[:4],
+                ("命令", "作用 / 使用条件"),
+            ),
+            (0, 0, 0, 2),
+        )
+    )
+
+    console.print(Text("  提示：", style="bold"))
+    console.print("    • REPL 里请用 / 开头的命令；boarddiff xxx 请先 /exit 到系统终端执行")
+    console.print(
+        "    • .epro2 顺序：projects → extract --list → extract --full/--uuid → compare"
+    )
+    console.print("    • 导出后可 /open 用嘉立创EDA 检查；保存会同步回磁盘")
+    console.print("    • 未安装 lceda-pro 时，对比加 --skip-validate")
 
 
 def _make_prompt():
@@ -359,7 +617,7 @@ def _make_prompt():
 
     def prompt(_prompt: str) -> str:
         with patch_stdout():
-            return session.prompt("❯ ")
+            return session.prompt("REPL ❯ ")
 
     return prompt
 
@@ -387,6 +645,14 @@ def run_repl(
             console.print("\n再见。")
             return 0
 
+        stripped = line.strip()
+        if stripped == "boarddiff" or stripped.startswith("boarddiff "):
+            console.print("[yellow]⚠ 这是系统终端命令，不是 REPL 命令。[/yellow]")
+            console.print("  请先 /exit，然后在 PowerShell 中执行：")
+            console.print(f"  {stripped}", markup=False)
+            console.print("  提示：<编号> 是占位符，实际输入如 boarddiff extract 1。", markup=False)
+            continue
+
         try:
             command = parse_command(line)
         except ValueError as exc:
@@ -400,7 +666,7 @@ def run_repl(
                 console.print("再见。")
                 return 0
             if command.name == "help":
-                console.print(_help_text(), markup=False)
+                _print_help(console)
             elif command.name == "clear":
                 console.clear()
             elif command.name == "diff":
@@ -431,13 +697,27 @@ def run_repl(
                     ),
                     markup=False,
                 )
+            elif command.name == "open":
+                if len(command.args) < 1:
+                    raise BoarddiffError("用法：/open <编号|路径> [--headless]")
+                console.print(
+                    execute_open(
+                        command.args[0],
+                        headless="--headless" in command.options,
+                    ),
+                    markup=False,
+                )
             elif command.name == "show":
                 domain = command.args[0] if command.args else "overview"
                 console.print(show_domain(state, domain), markup=False)
             elif command.name == "status":
+                console.print("当前模式：REPL")
                 console.print(f"当前工程：{state.old or '未设置'} → {state.new or '未设置'}")
                 console.print(f"上次结果：{'有' if state.result else '无'}")
                 console.print(f"AI 配置：{state.ai_source}")
+                console.print(
+                    "嘉立创互通：/open <编号|路径> 可直接打开并双向保存"
+                )
             elif command.name == "model":
                 handle_model(state, command.args, console)
             elif command.name == "ai":

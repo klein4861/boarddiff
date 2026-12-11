@@ -1,6 +1,7 @@
 import importlib.metadata
 import json
 import os
+import string
 import sys
 import time
 from functools import wraps
@@ -8,6 +9,8 @@ from dataclasses import asdict
 from pathlib import Path
 
 import typer
+from rich.console import Console
+from rich.table import Table
 
 from boarddiff.ai import AiConfig, config_from_env, summarize, test_connection
 from boarddiff.bom import build_bom, diff_bom
@@ -20,11 +23,23 @@ from boarddiff.config import (
     save_ai_settings,
     user_config_path,
 )
+from boarddiff.discovery import (
+    ProjectCandidate,
+    candidate_location,
+    discover_projects,
+    display_path,
+)
 from boarddiff.diff import DiffResult, diff_projects
+from boarddiff.epro2 import extract_pcb as extract_epro2_pcb
+from boarddiff.epro2 import extract_project as extract_epro2_project
+from boarddiff.epro2 import list_pcbs as list_epro2_pcbs
+from boarddiff.eprj2 import extract_eprj2
 from boarddiff.errors import BoarddiffError
 from boarddiff.gitref import resolve_ref
+from boarddiff.lceda import open_hint, open_project
 from boarddiff.lcsc import PartInfo, collect_parts
 from boarddiff.project import load_project
+from boarddiff.provenance import read_provenance
 from boarddiff.report import render_json, render_markdown, render_terminal
 from boarddiff.risk import analyze
 from boarddiff.ui.renderer import render_check as render_check_command
@@ -214,6 +229,332 @@ def check(
         findings.append(run_editor_check(new_path))
 
     _render_check(findings, no_color=no_color)
+
+
+def _print_candidates(candidates: list[ProjectCandidate]) -> None:
+    table = Table(
+        box=None,
+        show_header=True,
+        header_style="bold",
+        pad_edge=False,
+        padding=(0, 1),
+    )
+    table.add_column("编号", justify="right", no_wrap=True)
+    table.add_column("工程", no_wrap=True)
+    table.add_column("格式", no_wrap=True)
+    table.add_column("状态", no_wrap=True)
+    table.add_column("来源 / 位置", overflow="fold")
+    for item in candidates:
+        if item.format == "eprj2":
+            status = "可对比（自动转）"
+        elif item.supported:
+            status = "可对比"
+        else:
+            status = "需先提取 PCB"
+        location = candidate_location(item)
+        origin = f"{item.source}\n{location}" if item.source else location
+        table.add_row(
+            str(item.index),
+            item.label,
+            item.format,
+            status,
+            origin,
+        )
+    typer.echo("当前目录可用工程：")
+    Console().print(table)
+    if any(item.format == "eprj2" for item in candidates):
+        typer.echo()
+        typer.echo(
+            "提示：boarddiff extract <编号> 可导出 .eprj2；"
+            "boarddiff compare --pick 可直接选择对比。"
+        )
+
+
+def _notice_candidate_index(target: Path) -> None:
+    resolved = Path(target).resolve()
+    for item in discover_projects(Path.cwd()):
+        if item.path.resolve() == resolved:
+            typer.echo(f"已加入工程列表：编号 {item.index}")
+            return
+    typer.echo("重新运行 boarddiff projects，可在编号列表中看到这个工程。")
+
+
+def _auto_export_name(out_root: Path, source: Path, uuid: str) -> str:
+    root = Path(out_root)
+    if root.exists():
+        for child in root.iterdir():
+            if not child.is_dir():
+                continue
+            data = read_provenance(child)
+            if (
+                data.get("source") == str(source.resolve())
+                and data.get("source_uuid") == uuid
+            ):
+                return child.name
+    for letter in string.ascii_uppercase:
+        name = f"pcb{letter}"
+        if not (root / name).exists():
+            return name
+    return f"pcb_{uuid[:8]}"
+
+
+def _print_pcb_docs(docs) -> None:
+    table = Table(
+        box=None,
+        show_header=True,
+        header_style="bold",
+        pad_edge=False,
+        padding=(0, 1),
+    )
+    table.add_column("UUID", no_wrap=True)
+    table.add_column("行数", justify="right")
+    table.add_column("走线", justify="right")
+    table.add_column("标题", overflow="fold")
+    table.add_column("状态", no_wrap=True)
+    for doc in docs:
+        table.add_row(
+            doc.uuid,
+            str(doc.rows),
+            str(doc.tracks),
+            doc.title or "未命名",
+            doc.status,
+        )
+    Console().print(table)
+
+
+def _pick_candidate(
+    candidates: list[ProjectCandidate], index: int | None, label: str
+) -> ProjectCandidate:
+    if index is None:
+        raise BoarddiffError(f"请提供{label}编号，或使用 --pick 交互选择")
+    for item in candidates:
+        if item.index == index:
+            return item
+    raise BoarddiffError(
+        f"{label}编号无效：{index}（可用范围 1-{len(candidates)}）"
+    )
+
+
+def _resolve_candidate(candidate: ProjectCandidate) -> Path:
+    if candidate.format == "eprj3":
+        return candidate.path
+    if candidate.format == "eprj2":
+        target = extract_eprj2(candidate.path)
+        typer.echo(f"已转换 .eprj2：{display_path(candidate.path)} -> {target}")
+        return target
+    raise BoarddiffError(
+        f"{candidate.format} 暂不支持直接对比：{candidate.note}"
+    )
+
+
+@app.command()
+def projects() -> None:
+    """列出当前目录下可用的 .eprj3 / .eprj2 / .epro2。"""
+    candidates = discover_projects(Path.cwd())
+    if not candidates:
+        typer.echo("当前目录未找到 .eprj3 / .eprj2 / .epro2 工程。")
+        return
+    _print_candidates(candidates)
+
+
+@app.command("open")
+@_cli_error_handler
+def open_command(
+    target: str | None = typer.Argument(
+        None,
+        help="工程编号，或工程文件/目录路径",
+    ),
+    path: Path | None = typer.Option(None, "--path", help="直接指定工程文件或目录"),
+    headless: bool = typer.Option(
+        False, "--headless", help="后台打开，不显示嘉立创EDA 窗口"
+    ),
+) -> None:
+    """在嘉立创EDA 中打开工程，继续双向编辑。"""
+    if path is not None:
+        selected = path
+    elif target is not None and not target.isdigit():
+        selected = Path(target)
+    else:
+        candidates = discover_projects(Path.cwd())
+        if not candidates:
+            raise BoarddiffError("当前目录未找到可打开的工程。")
+        _print_candidates(candidates)
+        index = int(target) if target is not None else typer.prompt(
+            "要打开的工程编号",
+            type=int,
+        )
+        selected = _pick_candidate(candidates, index, "工程").path
+
+    result = open_project(selected, headless=headless)
+    typer.echo(open_hint(result))
+
+
+@app.command()
+@_cli_error_handler
+def extract(
+    index: int = typer.Argument(..., help="projects 列表中的工程编号"),
+    out: Path | None = typer.Option(None, "--out", help="导出目录（默认使用本地缓存）"),
+    list_only: bool = typer.Option(False, "--list", help="列出 .epro2 中的 PCB"),
+    uuid: str | None = typer.Option(None, "--uuid", help=".epro2 中的 PCB uuid"),
+    name: str | None = typer.Option(None, "--name", help=".epro2 PCB 导出名称"),
+    force: bool = typer.Option(False, "--force", help="覆盖同名且来源不同的导出目录"),
+    full: bool = typer.Option(
+        False,
+        "--full",
+        help=".epro2 整工程提取（原理图 + PCB + 面板）",
+    ),
+) -> None:
+    """读取并导出指定工程；.eprj2 会自动转换为 .eprj3。"""
+    candidates = discover_projects(Path.cwd())
+    if not candidates:
+        raise BoarddiffError("当前目录未找到可读取的工程。")
+    _print_candidates(candidates)
+    candidate = _pick_candidate(candidates, index, "工程")
+    if candidate.format == "eprj3":
+        typer.echo(f"工程目录：{candidate.path}")
+        typer.echo("可直接打开：boarddiff open " + str(candidate.index))
+        typer.echo("可直接对比：boarddiff diff <旧目录> <新目录>")
+        return
+    if candidate.format == "eprj2":
+        typer.echo(f"正在读取 .eprj2：{candidate.path}")
+        target = extract_eprj2(candidate.path, out_root=out)
+        sch_count = len(list((target / "sch").rglob("*.esch2"))) if (target / "sch").exists() else 0
+        pcb_count = len(list((target / "pcb").glob("*.epcb2"))) if (target / "pcb").exists() else 0
+        typer.echo(f"✓ 已生成 .eprj3：{target}")
+        typer.echo(f"  原理图 {sch_count} 个，PCB {pcb_count} 个")
+        typer.echo(f"  来源：{candidate.path}")
+        _notice_candidate_index(target)
+        typer.echo("下一步：")
+        typer.echo(f"  boarddiff open \"{target}\"")
+        typer.echo(f"  boarddiff diff \"{target}\" <另一个工程目录>")
+        return
+    if candidate.format == "epro2":
+        if full:
+            output_root = out or Path("tmp_compare")
+            target_name = name or candidate.path.stem
+            target = output_root / target_name
+            sch_count, pcb_count, target = extract_epro2_project(
+                candidate.path,
+                target,
+                name=target_name,
+                force=force,
+            )
+            panel_count = (
+                len(list((target / "panel").glob("*.epan2")))
+                if (target / "panel").exists()
+                else 0
+            )
+            typer.echo(f"✓ 已提取整工程：{target}")
+            typer.echo(
+                f"  原理图 {sch_count} 个，PCB {pcb_count} 个，"
+                f"面板 {panel_count} 个"
+            )
+            typer.echo(f"  来源：{candidate.path}")
+            _notice_candidate_index(target)
+            typer.echo(f"下一步：boarddiff open \"{target}\"")
+            return
+        if uuid:
+            output_root = out or Path("tmp_compare")
+            target_name = name or _auto_export_name(
+                output_root, candidate.path, uuid
+            )
+            if not name:
+                typer.echo(f"未指定 --name，自动命名：{target_name}")
+            rows, tracks, target = extract_epro2_pcb(
+                candidate.path, uuid, target_name, output_root, force=force
+            )
+            typer.echo(f"✓ 已导出 PCB：{target}")
+            typer.echo(f"  {rows} 行，{tracks} 条走线")
+            typer.echo(f"  来源：{candidate.path.name} # {uuid}")
+            _notice_candidate_index(target)
+            typer.echo(f"下一步：boarddiff open \"{target}\"")
+            typer.echo(f"对比：boarddiff diff \"{target}\" <另一个工程目录>")
+            return
+        docs = list_epro2_pcbs(candidate.path)
+        if not docs:
+            raise BoarddiffError("该 .epro2 中没有找到 PCB 文档。")
+        typer.echo(f"{candidate.path.name} 中的 PCB：")
+        _print_pcb_docs(docs)
+        valid = [doc for doc in docs if not doc.deleted]
+        if valid:
+            typer.echo("下一步：")
+            for offset, doc in enumerate(valid[:2]):
+                suffix = "A" if offset == 0 else "B"
+                typer.echo(
+                    f"  boarddiff extract {index} --uuid {doc.uuid} "
+                    f"--name pcb{suffix} --out tmp_compare"
+                )
+            typer.echo("导出后运行 boarddiff projects，再用 boarddiff compare --old/--new 对比。")
+        return
+    raise BoarddiffError(
+        f"{candidate.format} 不能直接读取；"
+        "请先用 python scripts/epro2_pcb_extract.py ... --list 提取 PCB。"
+    )
+
+
+@app.command("extract-eprj2")
+@_cli_error_handler
+def extract_eprj2_command(
+    source: Path = typer.Argument(..., help="要读取的 .eprj2 文件"),
+    out: Path | None = typer.Option(None, "--out", help="导出目录（默认使用本地缓存）"),
+) -> None:
+    """从 .eprj2 中提取 .eprj3 工程目录。"""
+    if source.suffix.lower() != ".eprj2":
+        raise BoarddiffError(f"不是 .eprj2 文件：{source}")
+    typer.echo(f"正在读取 .eprj2：{source}")
+    target = extract_eprj2(source, out_root=out)
+    sch_count = len(list((target / "sch").rglob("*.esch2"))) if (target / "sch").exists() else 0
+    pcb_count = len(list((target / "pcb").glob("*.epcb2"))) if (target / "pcb").exists() else 0
+    typer.echo(f"已从 .eprj2 提取 .eprj3：{target}")
+    typer.echo(f"  原理图 {sch_count} 个，PCB {pcb_count} 个")
+    typer.echo(f"  来源：{source}")
+    _notice_candidate_index(target)
+    typer.echo(f"下一步：boarddiff open \"{target}\"")
+    typer.echo(f"对比：boarddiff diff \"{target}\" <另一个工程目录>")
+
+
+@app.command()
+@_cli_error_handler
+def compare(
+    ctx: typer.Context,
+    old: int | None = typer.Option(None, "--old", help="旧工程编号（从 1 开始）"),
+    new: int | None = typer.Option(None, "--new", help="新工程编号（从 1 开始）"),
+    pick: bool = typer.Option(False, "--pick", help="交互选择要对比的工程"),
+    format: str = typer.Option("terminal", "--format", help="输出格式: terminal | markdown | json"),
+    output: Path | None = typer.Option(None, "--output", help="输出文件路径"),
+    skip_validate: bool = typer.Option(False, "--skip-validate", help="跳过 lceda-pro 校验"),
+    bom: bool = typer.Option(False, "--bom", help="追加 BOM 对比表"),
+    lcsc: bool = typer.Option(False, "--lcsc", help="追加器件商城信息"),
+    ai_summary: bool = typer.Option(False, "--ai-summary", help="追加 AI 变更摘要"),
+    verbose: bool = typer.Option(False, "--verbose", help="展开全部变更条目"),
+    no_color: bool = typer.Option(False, "--no-color", help="禁用颜色输出"),
+) -> None:
+    """用编号选择当前目录中的工程并对比。"""
+    candidates = discover_projects(Path.cwd())
+    if not candidates:
+        raise BoarddiffError("当前目录未找到可对比的工程。")
+    _print_candidates(candidates)
+    if pick:
+        old = typer.prompt("旧工程编号", type=int)
+        new = typer.prompt("新工程编号", type=int)
+    old_candidate = _pick_candidate(candidates, old, "旧工程")
+    new_candidate = _pick_candidate(candidates, new, "新工程")
+    old_path = _resolve_candidate(old_candidate)
+    new_path = _resolve_candidate(new_candidate)
+    ctx.invoke(
+        diff,
+        old=str(old_path),
+        new=str(new_path),
+        format=format,
+        output=output,
+        skip_validate=skip_validate,
+        bom=bom,
+        lcsc=lcsc,
+        ai_summary=ai_summary,
+        verbose=verbose,
+        no_color=no_color,
+    )
+
 
 def _render_check(findings: list[CheckFinding], no_color: bool = False) -> None:
     typer.echo(

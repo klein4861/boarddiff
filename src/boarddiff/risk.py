@@ -7,6 +7,7 @@ from boarddiff.model import Component, Project
 
 _CAPACITANCE_UNIT_RE = re.compile(r"(?i)(?<![a-z])(\d*\.?\d*)?\s*(µf|uf|nf|pf)\b")
 _CAP_WORD_KEYWORDS = ("capacitor", "cap", "电容")
+_CAP_DESIGNATOR_RE = re.compile(r"^C\d+", re.IGNORECASE)
 _OTHER_KEYWORDS = ("tvs", "fuse", "保险")
 
 
@@ -99,6 +100,8 @@ def analyze(
 
 
 def _is_capacitor_like(component: Component) -> bool:
+    if _CAP_DESIGNATOR_RE.match(component.designator.strip()):
+        return True
     candidates = [component.device_name]
     candidates.extend(str(value) for value in (component.attrs or {}).values())
     return any(_hits_cap_keywords(text) for text in candidates)
@@ -143,6 +146,12 @@ def _duplicated_designators(project: Project | None) -> list[str]:
         for component in schematic.components
         if component.designator.strip()
     )
+    if not counts and project.pcb is not None:
+        counts = Counter(
+            component.designator.strip()
+            for component in project.pcb.components
+            if component.designator.strip()
+        )
     return sorted(
         designator for designator, count in counts.items() if count > 1
     )

@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from io import StringIO
 
+from rich import box
 from rich.console import Console, Group
 from rich.table import Table
 from rich.text import Text
@@ -58,27 +59,85 @@ def _summary_lines(view: ReportView) -> list[str]:
     lines: list[str] = []
     if view.old_label or view.new_label:
         lines.append(f"{view.old_label}  →  {view.new_label}")
-    lines.append(
-        " · ".join(
-            [
-                f"{len(result.files_added) + len(result.files_removed)} 文件",
-                "元件 "
-                + _delta(
-                    len(result.components.added),
-                    len(result.components.removed),
-                    len(result.components.modified),
-                ),
-                "网络 "
-                + _delta(
-                    len(result.nets.added),
-                    len(result.nets.removed),
-                    len(result.nets.modified),
-                ),
-                f"风险 {len(view.findings)}",
-            ]
-        )
-    )
+    lines.append("文件 / 元件 / 网络 / PCB 四域变更概览")
     return lines
+
+
+def _brief_values(values: list[str], limit: int = 3) -> str:
+    items = [str(item) for item in values if str(item)]
+    if not items:
+        return "无"
+    shown = "、".join(items[:limit])
+    return shown + (f" 等 {len(items)} 项" if len(items) > limit else "")
+
+
+def _summary_table(view: ReportView) -> Table:
+    result = view.result
+    table = Table(
+        title="变更汇总",
+        title_justify="left",
+        box=box.SIMPLE_HEAD,
+        show_edge=False,
+        pad_edge=False,
+        expand=False,
+    )
+    table.add_column("领域", no_wrap=True)
+    table.add_column("新增", justify="right", no_wrap=True)
+    table.add_column("删除", justify="right", no_wrap=True)
+    table.add_column("修改", justify="right", no_wrap=True)
+    table.add_column("摘要", overflow="fold")
+
+    component_values = [component.designator for component in result.components.added]
+    component_values += [component.designator for component in result.components.removed]
+    component_values += [change.designator for change in result.components.modified]
+    net_values = list(result.nets.added) + list(result.nets.removed)
+    net_values += [str(item.get("name", "")) for item in result.nets.modified]
+    pcb_summary = (
+        f"走线 +{result.pcb.tracks_added}/-{result.pcb.tracks_removed} · "
+        f"过孔 +{result.pcb.vias_added}/-{result.pcb.vias_removed}"
+    )
+    risk_counts = {"high": 0, "medium": 0, "low": 0}
+    for finding in view.findings:
+        risk_counts[finding.severity.lower()] = (
+            risk_counts.get(finding.severity.lower(), 0) + 1
+        )
+    risk_summary = (
+        f"{len(view.findings)} 条（HIGH {risk_counts['high']} / "
+        f"MED {risk_counts['medium']} / LOW {risk_counts['low']}）"
+        if view.findings
+        else "无"
+    )
+
+    table.add_row(
+        "文件",
+        str(len(result.files_added)),
+        str(len(result.files_removed)),
+        "-",
+        "文件级增删" if result.files_added or result.files_removed else "无",
+    )
+    table.add_row(
+        "元件",
+        str(len(result.components.added)),
+        str(len(result.components.removed)),
+        str(len(result.components.modified)),
+        _brief_values(component_values),
+    )
+    table.add_row(
+        "网络",
+        str(len(result.nets.added)),
+        str(len(result.nets.removed)),
+        str(len(result.nets.modified)),
+        _brief_values(net_values),
+    )
+    table.add_row(
+        "PCB",
+        str(result.pcb.tracks_added + result.pcb.vias_added),
+        str(result.pcb.tracks_removed + result.pcb.vias_removed),
+        "-",
+        pcb_summary,
+    )
+    table.add_row("风险", "-", "-", "-", risk_summary)
+    return table
 
 
 def _limit(lines: list[str], view: ReportView) -> tuple[list[str], int]:
@@ -292,6 +351,8 @@ def render_report(
         )
     )
     console.print()
+    console.print(_summary_table(view))
+    console.print()
     console.print(_file_section(view, symbols))
     console.print()
     console.print(_component_section(view, symbols))
@@ -352,29 +413,9 @@ def render_summary(
         )
     )
     console.print()
-    console.print(_risk_section(view, symbols))
+    console.print(_summary_table(view))
     console.print()
-    overview = Text()
-    overview.append("变更概览\n", style="bold")
-    overview.append(
-        f"文件：{len(result.files_added)} 新增 · "
-        f"{len(result.files_removed)} 删除\n"
-    )
-    overview.append(
-        f"元件：{len(result.components.added)} 新增 · "
-        f"{len(result.components.removed)} 删除 · "
-        f"{len(result.components.modified)} 修改\n"
-    )
-    overview.append(
-        f"网络：{len(result.nets.added)} 新增 · "
-        f"{len(result.nets.removed)} 删除 · "
-        f"{len(result.nets.modified)} 修改\n"
-    )
-    overview.append(
-        f"PCB：走线 +{result.pcb.tracks_added}/-{result.pcb.tracks_removed} · "
-        f"过孔 +{result.pcb.vias_added}/-{result.pcb.vias_removed}"
-    )
-    console.print(overview)
+    console.print(_risk_section(view, symbols))
     console.print()
     console.print(Text("输入 /show all 查看完整报告。", style=THEME.muted))
     return buffer.getvalue()

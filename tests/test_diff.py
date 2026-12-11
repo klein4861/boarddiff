@@ -1,5 +1,5 @@
-from boarddiff.diff import diff_components
-from boarddiff.model import Component
+from boarddiff.diff import diff_components, diff_projects
+from boarddiff.model import Component, Pcb, Project
 
 
 def c(des, lcsc="C1", dev="R0805", fp="R0805"):
@@ -19,3 +19,27 @@ def test_modified_fields():
     d = diff_components([old], [new])
     assert len(d.modified) == 1
     assert d.modified[0].fields["device_name"] == ("R0805", "R0603")
+
+
+def test_diff_uses_pcb_components_when_no_schematic():
+    old = Project(
+        name="old",
+        pcb=Pcb(
+            components=[
+                Component("C1", device_name="cap"),
+                Component("C7", device_name="cap"),
+                Component("C8", device_name="cap"),
+            ]
+        ),
+    )
+    new = Project(
+        name="new",
+        pcb=Pcb(components=[Component("C1", device_name="cap")]),
+    )
+
+    result = diff_projects(old, new)
+
+    assert [component.designator for component in result.components.removed] == [
+        "C7",
+        "C8",
+    ]
